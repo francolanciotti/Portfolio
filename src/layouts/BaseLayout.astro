@@ -1,0 +1,437 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import CustomCursor from '../components/CustomCursor.astro';
+import { SITE_COPY, withBase, type Locale } from '../data/i18n';
+import '../styles/global.css';
+
+interface Props {
+  locale: Locale;
+  title: string;
+  description: string;
+  alternatePath: string;
+  ogImage?: string;
+  noindex?: boolean;
+  hideBrandOnHero?: boolean;
+}
+
+const {
+  locale,
+  title,
+  description,
+  alternatePath,
+  ogImage = '/og-cover.png',
+  noindex = false,
+  hideBrandOnHero = false,
+} = Astro.props;
+
+const copy = SITE_COPY[locale];
+const faviconHref = withBase('/favicon.svg');
+const ogImagePath = withBase(ogImage);
+const siteBase = Astro.site;
+const canonicalUrl = siteBase ? new URL(Astro.url.pathname, siteBase).toString() : undefined;
+const alternateUrl = siteBase ? new URL(withBase(alternatePath), siteBase).toString() : undefined;
+const ogImageUrl = siteBase ? new URL(ogImagePath, siteBase).toString() : ogImagePath;
+const esUrl = locale === 'es' ? canonicalUrl : alternateUrl;
+const enUrl = locale === 'en' ? canonicalUrl : alternateUrl;
+---
+
+<!doctype html>
+<html lang={locale} data-theme="dark" data-fx="on">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#080710" />
+    {noindex && <meta name="robots" content="noindex" />}
+    {!noindex && canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+    {!noindex && esUrl && <link rel="alternate" hreflang="es" href={esUrl} />}
+    {!noindex && enUrl && <link rel="alternate" hreflang="en" href={enUrl} />}
+    {!noindex && esUrl && <link rel="alternate" hreflang="x-default" href={esUrl} />}
+
+    <!-- Open Graph / Twitter Card -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Franco José Lanciotti" />
+    <meta property="og:locale" content={locale === 'es' ? 'es_AR' : 'en_US'} />
+    <meta property="og:locale:alternate" content={locale === 'es' ? 'en_US' : 'es_AR'} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+
+    <link rel="icon" type="image/svg+xml" href={faviconHref} />
+
+    <!-- Google Fonts: Syne (Display) + Inter (Editorial) + IBM Plex Mono (Micro metadata) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@300;400;500;600&family=Syne:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Zero-FOUC theme/motion state restoration across loads & View Transitions -->
+    <script is:inline>
+      (function () {
+        function readState() {
+          let theme = 'dark';
+          let fx = 'on';
+          try {
+            const savedTheme = localStorage.getItem('fl-theme');
+            if (savedTheme === 'light' || savedTheme === 'dark') theme = savedTheme;
+
+            const savedFx = localStorage.getItem('fl-fx');
+            if (savedFx === 'clean' || savedFx === 'on') {
+              fx = savedFx;
+            } else if (
+              window.matchMedia &&
+              window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            ) {
+              fx = 'clean';
+            }
+          } catch {}
+          return { theme, fx };
+        }
+
+        const state = readState();
+        document.documentElement.dataset.theme = state.theme;
+        document.documentElement.dataset.fx = state.fx;
+
+        if (!window.__flSwapBound) {
+          window.__flSwapBound = true;
+          document.addEventListener('astro:before-swap', function (ev) {
+            if (!ev.newDocument || !ev.newDocument.documentElement) return;
+            ev.newDocument.documentElement.dataset.theme =
+              document.documentElement.dataset.theme || 'dark';
+            ev.newDocument.documentElement.dataset.fx =
+              document.documentElement.dataset.fx || 'on';
+          });
+        }
+      })();
+    </script>
+
+    <!-- Critical background/text colors before external CSS parses (zero white FOUC) -->
+    <style is:inline>
+      html,
+      body {
+        background-color: #080710;
+        color: #f3f3ef;
+      }
+      html[data-theme='light'],
+      html[data-theme='light'] body {
+        background-color: #eeede8;
+        color: #141414;
+      }
+    </style>
+
+    <ClientRouter />
+  </head>
+  <body class="antialiased">
+    <!-- Accessible Skip Link -->
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:border focus:border-[var(--fg)] focus:bg-[var(--bg)] focus:px-3 focus:py-2 focus:font-mono focus:text-xs focus:text-[var(--fg)]"
+    >
+      {copy.a11y.skipToContent}
+    </a>
+
+    <!-- Dynamic SVG Filter Pool for Piven-style Liquid Ink Reveals -->
+    <svg id="liquid-svg-defs" class="pointer-events-none fixed h-0 w-0" aria-hidden="true">
+      <defs></defs>
+    </svg>
+
+    <!-- Piven Ilya film grain, peripheral chromatic edge & deep black-corner vignette (z-46 above header/texts) -->
+    <div class="viewport-grain" aria-hidden="true"></div>
+    <div class="viewport-ca-edge" aria-hidden="true"></div>
+    <div class="viewport-vignette" aria-hidden="true"></div>
+
+    <Header locale={locale} alternatePath={alternatePath} hideBrandOnHero={hideBrandOnHero} />
+
+    <main id="main-content">
+      <slot />
+    </main>
+
+    <Footer locale={locale} alternatePath={alternatePath} />
+    <CustomCursor />
+
+    <!-- Lenis Smooth Scroll + Smoke Reveals + Piven Liquid Ink Text Reveals -->
+    <script>
+      import Lenis from 'lenis';
+
+      let lenis: Lenis | null = null;
+      let rafId = 0;
+      let revealObserver: IntersectionObserver | null = null;
+      let liquidObserver: IntersectionObserver | null = null;
+      let liquidUid = 0;
+      let initializedMain: HTMLElement | null = null;
+      const activeLiquidCancels = new WeakMap<HTMLElement, () => void>();
+
+      function isFxClean() {
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        return reduced || document.documentElement.dataset.fx === 'clean';
+      }
+
+      function playLiquidReveal(el: HTMLElement) {
+        activeLiquidCancels.get(el)?.();
+
+        if (isFxClean()) {
+          el.style.filter = '';
+          el.style.transform = '';
+          el.style.opacity = '1';
+          el.classList.add('is-liquid-done');
+          return;
+        }
+
+        const fs = parseFloat(getComputedStyle(el).fontSize) || 16;
+        const sizeRatio = Math.max(0, Math.min(1, (fs - 11) / 30));
+        const maxStd = 1.6 + 9.4 * sizeRatio;
+        const slopeStart = 14 + 12 * sizeRatio;
+        const slopeMid = 11 + 9 * sizeRatio;
+        const startOffset = -3.8 - 6.8 * sizeRatio;
+        const midOffset = -2.4 - 4.8 * sizeRatio;
+
+        const defs = document.querySelector('#liquid-svg-defs defs');
+        if (!defs) {
+          el.style.opacity = '1';
+          el.classList.add('is-liquid-done');
+          return;
+        }
+
+        const ns = 'http://www.w3.org/2000/svg';
+        const filterId = `liquid-ink-${++liquidUid}`;
+        const filter = document.createElementNS(ns, 'filter');
+        filter.setAttribute('id', filterId);
+        filter.setAttribute('x', '-15%');
+        filter.setAttribute('y', '-25%');
+        filter.setAttribute('width', '130%');
+        filter.setAttribute('height', '150%');
+
+        const blur = document.createElementNS(ns, 'feGaussianBlur');
+        blur.setAttribute('in', 'SourceGraphic');
+        blur.setAttribute('stdDeviation', maxStd.toFixed(2));
+        blur.setAttribute('result', 'blur');
+
+        const matrix = document.createElementNS(ns, 'feColorMatrix');
+        matrix.setAttribute('in', 'blur');
+        matrix.setAttribute('mode', 'matrix');
+        matrix.setAttribute(
+          'values',
+          `1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 ${slopeStart.toFixed(2)} ${startOffset.toFixed(2)}`
+        );
+
+        filter.appendChild(blur);
+        filter.appendChild(matrix);
+        defs.appendChild(filter);
+
+        el.style.filter = `url(#${filterId})`;
+        el.style.opacity = '0';
+
+        let frame = 0;
+        let cancelled = false;
+        const duration = 1050;
+        const start = performance.now();
+
+        const cleanupFilter = () => {
+          cancelled = true;
+          if (frame) cancelAnimationFrame(frame);
+          el.style.filter = '';
+          el.style.transform = '';
+          el.style.opacity = '1';
+          el.classList.add('is-liquid-done');
+          filter.remove();
+        };
+
+        activeLiquidCancels.set(el, cleanupFilter);
+
+        const step = (now: number) => {
+          if (cancelled) return;
+          const raw = Math.min(1, (now - start) / duration);
+          const p =
+            raw < 0.5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2;
+
+          const stdDev = Math.max(0, maxStd * Math.pow(1 - p, 1.25));
+          blur.setAttribute('stdDeviation', stdDev.toFixed(2));
+
+          // Bold gooey ink-threshold through 78%, then smooth handoff to crisp native text
+          let slope: number;
+          let offset: number;
+          if (p < 0.78) {
+            const k = p / 0.78;
+            slope = slopeStart - (slopeStart - slopeMid) * k;
+            offset = startOffset + (midOffset - startOffset) * k;
+          } else {
+            const k = (p - 0.78) / 0.22;
+            slope = slopeMid * (1 - k) + 1 * k;
+            offset = midOffset * (1 - k);
+          }
+
+          matrix.setAttribute(
+            'values',
+            `1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 ${slope.toFixed(2)} ${offset.toFixed(2)}`
+          );
+
+          // Ramp opacity quickly in the first 22% so the melted liquid phase is clearly visible
+          el.style.opacity = String(Math.min(1, raw / 0.22));
+          el.style.transform = `translate3d(0, ${(10 * (1 - p)).toFixed(2)}px, 0)`;
+
+          if (raw < 1) {
+            frame = requestAnimationFrame(step);
+          } else {
+            cleanupFilter();
+            activeLiquidCancels.delete(el);
+          }
+        };
+
+        frame = requestAnimationFrame(step);
+      }
+
+      function destroyLenis() {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        if (lenis) {
+          lenis.destroy();
+          lenis = null;
+        }
+      }
+
+      function syncLenis() {
+        const finePointer = window.matchMedia('(pointer: fine)').matches;
+        if (!finePointer || isFxClean()) {
+          destroyLenis();
+          return;
+        }
+
+        if (lenis) return;
+
+        lenis = new Lenis({
+          duration: 1.15,
+          smoothWheel: true,
+        });
+
+        const loop = (time: number) => {
+          if (!lenis) return;
+          lenis.raf(time);
+          rafId = requestAnimationFrame(loop);
+        };
+        rafId = requestAnimationFrame(loop);
+      }
+
+      function bindSmokeReveals() {
+        if (revealObserver) {
+          revealObserver.disconnect();
+          revealObserver = null;
+        }
+
+        const targets = document.querySelectorAll<HTMLElement>('[data-smoke-reveal]');
+        if (isFxClean() || !('IntersectionObserver' in window)) {
+          targets.forEach((el) => el.classList.add('is-visible'));
+          return;
+        }
+
+        revealObserver = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('is-visible');
+                revealObserver?.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
+        );
+
+        targets.forEach((el) => revealObserver?.observe(el));
+      }
+
+      function bindLiquidReveals() {
+        if (liquidObserver) {
+          liquidObserver.disconnect();
+          liquidObserver = null;
+        }
+
+        const targets = document.querySelectorAll<HTMLElement>('[data-liquid-reveal]');
+        if (isFxClean() || !('IntersectionObserver' in window)) {
+          targets.forEach((el) => {
+            activeLiquidCancels.get(el)?.();
+            el.style.filter = '';
+            el.style.transform = '';
+            el.style.opacity = '1';
+            el.classList.add('is-liquid-done');
+          });
+          return;
+        }
+
+        liquidObserver = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                const el = entry.target as HTMLElement;
+                if (!el.classList.contains('is-liquid-done') && !activeLiquidCancels.has(el)) {
+                  playLiquidReveal(el);
+                }
+                liquidObserver?.unobserve(el);
+              }
+            });
+          },
+          { threshold: 0.15, rootMargin: '0px 0px -30px 0px' }
+        );
+
+        targets.forEach((el) => {
+          if (!el.classList.contains('is-liquid-done') && !activeLiquidCancels.has(el)) {
+            liquidObserver?.observe(el);
+          }
+        });
+      }
+
+      function initPage() {
+        const mainEl = document.getElementById('main-content');
+        if (mainEl && mainEl === initializedMain) return;
+        initializedMain = mainEl;
+        document.documentElement.classList.remove('modal-open');
+        syncLenis();
+        bindSmokeReveals();
+        bindLiquidReveals();
+      }
+
+      document.addEventListener('astro:before-preparation', () => {
+        initializedMain = null;
+        document.documentElement.classList.remove('modal-open');
+        destroyLenis();
+        revealObserver?.disconnect();
+        liquidObserver?.disconnect();
+      });
+      document.addEventListener('astro:page-load', initPage);
+      window.addEventListener('fl:state-change', () => {
+        syncLenis();
+        bindSmokeReveals();
+        bindLiquidReveals();
+      });
+      window.addEventListener('fl:liquid-reveal', (e) => {
+        const el = (e as CustomEvent<{ el?: HTMLElement }>).detail?.el;
+        if (el) {
+          el.classList.remove('is-liquid-done');
+          playLiquidReveal(el);
+        }
+      });
+      window.addEventListener('fl:modal-open', () => {
+        document.documentElement.classList.add('modal-open');
+        lenis?.stop();
+      });
+      window.addEventListener('fl:modal-close', () => {
+        document.documentElement.classList.remove('modal-open');
+        lenis?.start();
+      });
+
+      initPage();
+    </script>
+  </body>
+</html>

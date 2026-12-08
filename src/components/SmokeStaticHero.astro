@@ -1,0 +1,861 @@
+---
+interface Props {
+  firstName: string;
+  lastName: string;
+}
+
+const { firstName, lastName } = Astro.props;
+---
+
+<div class="absolute inset-0 overflow-hidden" aria-hidden="true">
+  <canvas
+    id="smoke-static-hero-canvas"
+    data-first-name={firstName}
+    data-last-name={lastName}
+    class="block h-full w-full"
+  ></canvas>
+
+  <!-- Fallback if WebGL is unavailable -->
+  <div
+    id="smoke-hero-fallback"
+    class="pointer-events-none hidden h-full w-full items-center justify-center px-6"
+  >
+    <div class="select-none font-[var(--font-display)] text-[10.5vw] font-extrabold leading-[0.9] tracking-[-0.04em] uppercase text-[var(--fg)] sm:text-[9vw]">
+      <div>{firstName}</div>
+      <div class="pl-[0.42em]">{lastName}</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let cleanupHeroShader: (() => void) | null = null;
+  let boundCanvas: HTMLCanvasElement | null = null;
+
+  function initSmokeStaticHero() {
+    const canvas = document.getElementById('smoke-static-hero-canvas') as HTMLCanvasElement | null;
+    const fallback = document.getElementById('smoke-hero-fallback');
+    if (!canvas) return;
+    if (canvas === boundCanvas) return;
+
+    if (cleanupHeroShader) {
+      cleanupHeroShader();
+      cleanupHeroShader = null;
+    }
+
+    const gl = canvas.getContext('webgl', {
+      alpha: false,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+
+    if (!gl) {
+      canvas.classList.add('hidden');
+      if (fallback) {
+        fallback.classList.remove('hidden');
+        fallback.classList.add('flex');
+      }
+      return;
+    }
+
+    const firstName = (canvas.dataset.firstName || 'FRANCO').toUpperCase();
+    const lastName = (canvas.dataset.lastName || 'LANCIOTTI').toUpperCase();
+
+    const quadVs = `
+      attribute vec2 aPos;
+      varying vec2 vUv;
+      void main() {
+        vUv = aPos * 0.5 + 0.5;
+        gl_Position = vec4(aPos, 0.0, 1.0);
+      }
+    `;
+
+    // High-res (512x288) curl-advected fluid smoke:
+    // uDrop/uStir drive interactive pointer smoke + velocity;
+    // uAmbDrop/uAmbPos inject zero-velocity ambient smoke ribbons that curl passively without warping text.
+    const trailFs = `
+      precision highp float;
+      varying vec2 vUv;
+      uniform sampler2D uPrev;
+      uniform vec2 uTexel;
+      uniform vec2 uMouse;
+      uniform vec2 uPrevMouse;
+      uniform vec2 uVel;
+      uniform vec2 uAmbPos;
+      uniform vec2 uAmbPrevPos;
+      uniform float uAmbDrop;
+      uniform float uAspect;
+      uniform float uTime;
+      uniform float uDrop;
+      uniform float uStir;
+
+      float psi(vec2 p, float t) {
+        return sin(p.x * 8.5 + t * 0.65) * cos(p.y * 8.5 - t * 0.55)
+             + 0.48 * sin(p.x * 17.5 - p.y * 14.0 + t * 0.95);
+      }
+
+      vec2 curlField(vec2 p, float t) {
+        float e = 0.012;
+        float dPsiDy = (psi(p + vec2(0.0, e), t) - psi(p - vec2(0.0, e), t)) / (2.0 * e);
+        float dPsiDx = (psi(p + vec2(e, 0.0), t) - psi(p - vec2(e, 0.0), t)) / (2.0 * e);
+        return vec2(dPsiDy, -dPsiDx) * 0.042;
+      }
+
+      float distToSegment(vec2 p, vec2 a, vec2 b) {
+        vec2 pa = p - a;
+        vec2 ba = b - a;
+        float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.00001), 0.0, 1.0);
+        return length(pa - ba * h);
+      }
+
+      void main() {
+        vec4 c = texture2D(uPrev, vUv);
+        vec2 vel = (c.rg - 0.5) * 2.0;
+
+        vec2 curl = curlField(vec2(vUv.x * uAspect, vUv.y), uTime);
+        vec2 advUv = clamp(vUv - vel * uTexel * 3.4 - curl * uTexel * 1.35, 0.0015, 0.9985);
+
+        vec4 s0 = texture2D(uPrev, advUv);
+        vec4 s1 = texture2D(uPrev, clamp(advUv + vec2(uTexel.x, 0.0), 0.0015, 0.9985));
+        vec4 s2 = texture2D(uPrev, clamp(advUv - vec2(uTexel.x, 0.0), 0.0015, 0.9985));
+        vec4 s3 = texture2D(uPrev, clamp(advUv + vec2(0.0, uTexel.y), 0.0015, 0.9985));
+        vec4 s4 = texture2D(uPrev, clamp(advUv - vec2(0.0, uTexel.y), 0.0015, 0.9985));
+
+        vec4 diffused = s0 * 0.70 + (s1 + s2 + s3 + s4) * 0.075;
+        vec2 nextVel = (diffused.rg - 0.5) * 2.0 * 0.955;
+        float smoke = diffused.b * 0.993;
+
+        vec2 pA = vec2(vUv.x * uAspect, vUv.y);
+        vec2 mA = vec2(uMouse.x * uAspect, uMouse.y);
+        vec2 pmA = vec2(uPrevMouse.x * uAspect, uPrevMouse.y);
+        float d = distToSegment(pA, pmA, mA);
+
+        // Drop smoke on click / pointer pressed
+        float dropSplat = exp(-(d * d) / 0.0012) * uDrop;
+        smoke = clamp(smoke + dropSplat * 0.68, 0.0, 1.0);
+
+        // Ambient smoke replenishment (adds density ONLY, zero velocity so letters never deform)
+        vec2 ambA = vec2(uAmbPos.x * uAspect, uAmbPos.y);
+        vec2 ambPrevA = vec2(uAmbPrevPos.x * uAspect, uAmbPrevPos.y);
+        float dAmb = distToSegment(pA, ambPrevA, ambA);
+        float ambSplat = exp(-(dAmb * dAmb) / 0.0020) * uAmbDrop;
+        smoke = clamp(smoke + ambSplat * 0.40, 0.0, 1.0);
+
+        // Stir existing smoke on mouse move (adds velocity force ONLY)
+        float stirRadius = exp(-(d * d) / 0.0055) * uStir;
+        nextVel = clamp(
+          nextVel + uVel * 7.5 * stirRadius + curl * 0.25 * dropSplat,
+          vec2(-1.0),
+          vec2(1.0)
+        );
+
+        gl_FragColor = vec4(nextVel * 0.5 + 0.5, smoke, 1.0);
+      }
+    `;
+
+    // Dynamic background + silky curling smoke + smooth letter warp + sporadic net-art letter glitches
+    const displayFs = `
+      precision highp float;
+      varying vec2 vUv;
+      uniform sampler2D uTextTex;
+      uniform sampler2D uTrailTex;
+      uniform vec2 uTrailTexel;
+      uniform float uTime;
+      uniform float uTheme;
+      uniform float uFx;
+      uniform float uTextAlpha;
+      uniform float uGlitchAmt;
+      uniform float uGlitchSeed;
+      uniform float uGlitchType;
+      uniform vec4 uGlitchBand;
+
+      float hash(vec2 p) {
+        p = fract(p * vec2(234.34, 435.345));
+        p += dot(p, p + 34.23);
+        return fract(p.x * p.y);
+      }
+
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash(i);
+        float b = hash(i + vec2(1.0, 0.0));
+        float c = hash(i + vec2(0.0, 1.0));
+        float d = hash(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+        for (int i = 0; i < 4; i++) {
+          v += a * noise(p);
+          p = rot * p * 2.02 + vec2(1.7, 9.2);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec2 uv = vUv;
+        vec4 trail = texture2D(uTrailTex, uv);
+        vec2 vel = (trail.rg - 0.5) * 2.0;
+        float mouseSmoke = trail.b * uFx;
+
+        // Sculptural smoke ribbon edge shading
+        float sL = texture2D(uTrailTex, uv - vec2(uTrailTexel.x * 2.0, 0.0)).b;
+        float sR = texture2D(uTrailTex, uv + vec2(uTrailTexel.x * 2.0, 0.0)).b;
+        float sD = texture2D(uTrailTex, uv - vec2(0.0, uTrailTexel.y * 2.0)).b;
+        float sU = texture2D(uTrailTex, uv + vec2(0.0, uTrailTexel.y * 2.0)).b;
+        float smokeEdge = clamp(length(vec2(sR - sL, sU - sD)) * 4.2, 0.0, 1.0) * uFx;
+
+        // Dynamic 2-stage domain-warped FBM atmospheric background
+        float t = uTime * 0.14;
+        vec2 q = vec2(
+          fbm(uv * 2.4 + vec2(t * 0.65, -t * 0.45)),
+          fbm(uv * 2.4 + vec2(-t * 0.5, t * 0.72) + vec2(5.2, 1.3))
+        );
+        vec2 r = vec2(
+          fbm(uv * 2.8 + 1.9 * q + vec2(t * 0.4, 1.7)),
+          fbm(uv * 2.8 + 1.9 * q + vec2(-t * 0.35, 8.3))
+        );
+        float flow = fbm(uv * 2.1 + 1.8 * r);
+        float silkCurrent = smoothstep(0.28, 0.86, flow) * uFx;
+        float silkCrest = smoothstep(0.56, 0.90, flow) * uFx;
+
+        vec3 darkBase = vec3(0.031, 0.027, 0.063);
+        vec3 darkFlow = mix(darkBase, vec3(0.125, 0.115, 0.215), silkCurrent * 0.82);
+        darkFlow = mix(darkFlow, vec3(0.235, 0.220, 0.365), silkCrest * 0.48);
+        vec3 bgDark = mix(darkFlow, vec3(0.39, 0.38, 0.54), clamp(mouseSmoke * 0.44 + smokeEdge * 0.58, 0.0, 0.88));
+
+        vec3 lightBase = vec3(0.933, 0.929, 0.910);
+        vec3 lightFlow = mix(lightBase, vec3(0.67, 0.665, 0.642), silkCurrent * 0.78);
+        lightFlow = mix(lightFlow, vec3(0.985, 0.982, 0.972), silkCrest * 0.62);
+        vec3 bgLight = mix(lightFlow, vec3(0.14, 0.145, 0.155), clamp(mouseSmoke * 0.28 + smokeEdge * 0.52, 0.0, 0.72));
+
+        vec3 bgCol = mix(bgDark, bgLight, uTheme);
+        float bottomFade = smoothstep(0.0, 0.24, uv.y);
+        vec3 baseCol = mix(darkBase, lightBase, uTheme);
+        bgCol = mix(baseCol, bgCol, bottomFade);
+
+        // Fluid letter deformation: subtle air-wake warp on move, stronger with clicked smoke (zero warp on passive ambient smoke)
+        float velSpeed = clamp(length(vel) * 1.65, 0.0, 1.0);
+        vec2 fluidWarp = vel * (0.042 * uFx + 0.115 * mouseSmoke)
+                       + (r - 0.5) * (0.032 * mouseSmoke * velSpeed);
+        vec2 textUv = vec2(uv.x - fluidWarp.x, 1.0 - (uv.y - fluidWarp.y));
+
+        float inBand = step(uGlitchBand.x, uv.x) * step(uv.x, uGlitchBand.y)
+                     * step(uGlitchBand.z, uv.y) * step(uv.y, uGlitchBand.w);
+        float gMask = inBand * uGlitchAmt * uFx;
+
+        // Mode 0: subtle 2-3 thin horizontal slices
+        float sliceHash = hash(vec2(floor(uv.y * 54.0), uGlitchSeed));
+        float mode0 = (1.0 - step(0.5, uGlitchType));
+        float sliceShift = (hash(vec2(floor(uv.y * 54.0) + 19.0, uGlitchSeed)) - 0.5) * 0.026 * step(0.58, sliceHash) * gMask * mode0;
+
+        // Mode 1: optical RGB chroma ghosting (no slice cut)
+        float mode1 = step(0.5, uGlitchType) * (1.0 - step(1.5, uGlitchType));
+
+        // Mode 2: net-art quantized micro-block displacement
+        float mode2 = step(1.5, uGlitchType);
+        vec2 qBlock = floor(uv * vec2(24.0, 16.0));
+        float blockActive = step(0.62, hash(qBlock + uGlitchSeed)) * gMask * mode2;
+        float blockShiftX = (hash(qBlock + uGlitchSeed + 31.0) - 0.5) * 0.024 * blockActive;
+        float blockShiftY = (hash(qBlock + uGlitchSeed + 71.0) - 0.5) * 0.012 * blockActive;
+
+        vec2 gUv = vec2(textUv.x + sliceShift + blockShiftX, textUv.y + blockShiftY);
+        float caOffset = (0.005 * mode0 + 0.013 * mode1 + 0.006 * mode2) * gMask;
+
+        float aR = texture2D(uTextTex, clamp(gUv - vec2(caOffset, 0.0), 0.0, 1.0)).a;
+        float aG = texture2D(uTextTex, clamp(gUv, 0.0, 1.0)).a;
+        float aB = texture2D(uTextTex, clamp(gUv + vec2(caOffset, 0.0), 0.0, 1.0)).a;
+
+        // Fluid smoke pull along velocity (subtle optical tint along dragged edges)
+        vec2 pullOffset = vec2(vel.x, -vel.y) * (0.018 * uFx + 0.040 * mouseSmoke);
+        float aPull = texture2D(uTextTex, clamp(gUv + pullOffset, 0.0, 1.0)).a;
+
+        vec3 alphaRGB = smoothstep(vec3(0.14), vec3(0.86), vec3(aR, aG, aB));
+        float baseAlpha = max(alphaRGB.r, max(alphaRGB.g, alphaRGB.b));
+
+        float energyDriver = max(mouseSmoke, 0.42 * velSpeed);
+        float pullEnergy = smoothstep(0.08, 0.75, velSpeed * sqrt(max(energyDriver, 0.0001)));
+        float tintStrength = mix(0.82, 0.42, uTheme);
+        float pullMask = smoothstep(0.14, 0.84, aPull) * (1.0 - baseAlpha) * pullEnergy * uFx * tintStrength;
+
+        // Dark mode: #260FD7 (0.149, 0.059, 0.843) · Light mode: current optical pink (0.933, 0.078, 0.910)
+        vec3 tintCol = mix(vec3(0.149, 0.059, 0.843), vec3(0.933, 0.078, 0.910), uTheme);
+        vec3 bgTinted = mix(bgCol, tintCol, pullMask);
+
+        vec3 fgCol = mix(vec3(0.953, 0.953, 0.937), vec3(0.078, 0.078, 0.078), uTheme);
+        vec3 outCol = mix(bgTinted, fgCol, alphaRGB * uTextAlpha);
+
+        gl_FragColor = vec4(outCol, 1.0);
+      }
+    `;
+
+    function compile(type: number, src: string) {
+      if (!gl) return null;
+      const s = gl.createShader(type);
+      if (!s) return null;
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        gl.deleteShader(s);
+        return null;
+      }
+      return s;
+    }
+
+    function createProg(vsSrc: string, fsSrc: string) {
+      if (!gl) return null;
+      const vs = compile(gl.VERTEX_SHADER, vsSrc);
+      const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+      if (!vs || !fs) return null;
+      const p = gl.createProgram();
+      if (!p) return null;
+      gl.attachShader(p, vs);
+      gl.attachShader(p, fs);
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
+      return p;
+    }
+
+    const trailProg = createProg(quadVs, trailFs);
+    const displayProg = createProg(quadVs, displayFs);
+    if (!trailProg || !displayProg) return;
+
+    const quadBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+      gl.STATIC_DRAW
+    );
+
+    const TRAIL_W = 512;
+    const TRAIL_H = 288;
+
+    function makeFBO() {
+      if (!gl) return null;
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const initData = new Uint8Array(TRAIL_W * TRAIL_H * 4);
+      for (let i = 0; i < initData.length; i += 4) {
+        initData[i] = 128;
+        initData[i + 1] = 128;
+        initData[i + 2] = 0;
+        initData[i + 3] = 255;
+      }
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, TRAIL_W, TRAIL_H, 0, gl.RGBA, gl.UNSIGNED_BYTE, initData);
+
+      const fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return { tex, fb };
+    }
+
+    const fboA = makeFBO();
+    const fboB = makeFBO();
+    if (!fboA || !fboB) return;
+    let fbA = fboA;
+    let fbB = fboB;
+    boundCanvas = canvas;
+    let disposed = false;
+
+    const bindQuad = (prog: WebGLProgram) => {
+      const loc = gl.getAttribLocation(prog, 'aPos');
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    };
+
+    const textCanvas = document.createElement('canvas');
+    const textCtx = textCanvas.getContext('2d');
+    const textTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, textTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      1,
+      1,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      new Uint8Array([0, 0, 0, 0])
+    );
+
+    const hasSyne = document.fonts ? document.fonts.check('800 64px "Syne"') : true;
+    let textReady = hasSyne;
+    let textRevealStart = hasSyne ? 0 : -1;
+
+    const drawTypographyTexture = () => {
+      if (!textCtx || !gl) return;
+      const w = canvas.width;
+      const h = canvas.height;
+      textCanvas.width = w;
+      textCanvas.height = h;
+      textCtx.clearRect(0, 0, w, h);
+
+      // Measure and scale so FR[ANC]O / L[ANC]IOTTI aligns ANC vertically at pixel accuracy
+      let fontSize = Math.min(w * 0.115, h * 0.21);
+      const computeLockup = (size: number) => {
+        textCtx.font = `800 ${size}px "Syne", sans-serif`;
+        const w1 = textCtx.measureText(firstName).width;
+        const w2 = textCtx.measureText(lastName).width;
+        const ancTail1 = firstName.includes('ANC')
+          ? textCtx.measureText(firstName.slice(firstName.indexOf('ANC'))).width
+          : w1 * 0.5;
+        const ancTail2 = lastName.includes('ANC')
+          ? textCtx.measureText(lastName.slice(lastName.indexOf('ANC'))).width
+          : w2 * 0.5;
+        const ancOff1 = w1 - ancTail1;
+        const ancOff2 = w2 - ancTail2;
+        const leftExtent = Math.min(-ancOff1, -ancOff2);
+        const rightExtent = Math.max(w1 - ancOff1, w2 - ancOff2);
+        return { ancOff1, ancOff2, leftExtent, totalW: rightExtent - leftExtent };
+      };
+
+      const initial = computeLockup(fontSize);
+      if (initial.totalW > w * 0.84) {
+        fontSize *= (w * 0.84) / initial.totalW;
+      }
+
+      const lockup = computeLockup(fontSize);
+      const xAnc = (w - lockup.totalW) * 0.5 - lockup.leftExtent;
+      const centerY = h * 0.49;
+      const offsetY = fontSize * 0.46;
+
+      textCtx.font = `800 ${fontSize}px "Syne", sans-serif`;
+      textCtx.fillStyle = '#ffffff';
+      textCtx.textBaseline = 'middle';
+      textCtx.textAlign = 'left';
+
+      textCtx.fillText(firstName, xAnc - lockup.ancOff1, centerY - offsetY);
+      textCtx.fillText(lastName, xAnc - lockup.ancOff2, centerY + offsetY);
+
+      gl.bindTexture(gl.TEXTURE_2D, textTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, textCanvas);
+    };
+
+    const pointer = {
+      x: 0.5,
+      y: 0.5,
+      px: 0.5,
+      py: 0.5,
+      vx: 0,
+      vy: 0,
+      isDown: false,
+      dropPulse: 0,
+      stir: 0,
+    };
+
+    const ambientZones = [
+      { x0: 0.19, y0: 0.34, x1: 0.44, y1: 0.66, curve: 0.06 },
+      { x0: 0.79, y0: 0.68, x1: 0.58, y1: 0.32, curve: -0.06 },
+      { x0: 0.32, y0: 0.68, x1: 0.56, y1: 0.34, curve: 0.05 },
+      { x0: 0.56, y0: 0.28, x1: 0.78, y1: 0.62, curve: -0.05 },
+    ];
+
+    const ambient = {
+      active: false,
+      zoneIdx: 0,
+      step: 0,
+      totalSteps: 22,
+      x0: 0.2,
+      y0: 0.35,
+      x1: 0.42,
+      y1: 0.65,
+      curve: 0.05,
+      nextAt: performance.now() + 4500 + Math.random() * 1800,
+    };
+
+    // Sporadic subtle net-art glitch burst scheduler (3 distinct modes)
+    const glitch = {
+      amt: 0,
+      seed: 1,
+      type: 0,
+      band: [0.2, 0.6, 0.35, 0.65] as [number, number, number, number],
+      nextAt: performance.now() + 2800,
+      endAt: 0,
+    };
+
+    const isFxEnabled = () => {
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      return !reduced && document.documentElement.dataset.fx !== 'clean';
+    };
+
+    const resize = () => {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      const w = Math.max(1, Math.floor(parent.clientWidth * dpr));
+      const h = Math.max(1, Math.floor(parent.clientHeight * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      if (textReady) {
+        drawTypographyTexture();
+      }
+    };
+
+    // Seed 2 initial delicate smoke wisps with zero velocity, then curl-advect softly before frame 0
+    const seedInitialWisps = () => {
+      if (!fbA || !fbB) return;
+      const initAspect = canvas.width / Math.max(canvas.height, 1);
+      gl.useProgram(trailProg);
+      bindQuad(trailProg);
+
+      const stepTrail = (
+        ambX: number,
+        ambY: number,
+        ambPx: number,
+        ambPy: number,
+        ambDrop: number,
+        simTime: number
+      ) => {
+        if (!fbA || !fbB) return;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbB.fb);
+        gl.viewport(0, 0, TRAIL_W, TRAIL_H);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, fbA.tex);
+        gl.uniform1i(gl.getUniformLocation(trailProg, 'uPrev'), 0);
+        gl.uniform2f(gl.getUniformLocation(trailProg, 'uTexel'), 1 / TRAIL_W, 1 / TRAIL_H);
+        gl.uniform2f(gl.getUniformLocation(trailProg, 'uMouse'), 0.5, 0.5);
+        gl.uniform2f(gl.getUniformLocation(trailProg, 'uPrevMouse'), 0.5, 0.5);
+        gl.uniform2f(gl.getUniformLocation(trailProg, 'uVel'), 0.0, 0.0);
+        gl.uniform2f(gl.getUniformLocation(trailProg, 'uAmbPos'), ambX, ambY);
+        gl.uniform2f(gl.getUniformLocation(trailProg, 'uAmbPrevPos'), ambPx, ambPy);
+        gl.uniform1f(gl.getUniformLocation(trailProg, 'uAmbDrop'), ambDrop);
+        gl.uniform1f(gl.getUniformLocation(trailProg, 'uAspect'), initAspect);
+        gl.uniform1f(gl.getUniformLocation(trailProg, 'uTime'), simTime);
+        gl.uniform1f(gl.getUniformLocation(trailProg, 'uDrop'), 0.0);
+        gl.uniform1f(gl.getUniformLocation(trailProg, 'uStir'), 0.0);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+        const swap = fbA;
+        fbA = fbB;
+        fbB = swap;
+      };
+
+      const wisps = [
+        { x0: 0.22, y0: 0.36, x1: 0.42, y1: 0.62 },
+        { x0: 0.64, y0: 0.64, x1: 0.78, y1: 0.40 },
+      ];
+      for (const wisp of wisps) {
+        const steps = 10;
+        for (let i = 0; i < steps; i++) {
+          const t0 = i / steps;
+          const t1 = (i + 1) / steps;
+          const px = wisp.x0 + (wisp.x1 - wisp.x0) * t0;
+          const py = wisp.y0 + (wisp.y1 - wisp.y0) * t0 + Math.sin(t0 * Math.PI) * 0.05;
+          const mx = wisp.x0 + (wisp.x1 - wisp.x0) * t1;
+          const my = wisp.y0 + (wisp.y1 - wisp.y0) * t1 + Math.sin(t1 * Math.PI) * 0.05;
+          stepTrail(mx, my, px, py, 0.85, i * 0.12);
+        }
+      }
+
+      // Passive curl-only relaxation so wisps appear organic and silky immediately on frame 0
+      for (let i = 0; i < 14; i++) {
+        stepTrail(0.5, 0.5, 0.5, 0.5, 0.0, 1.2 + i * 0.08);
+      }
+    };
+
+    resize();
+    seedInitialWisps();
+
+    let rafId = 0;
+    let isVisible = true;
+    const start = performance.now();
+
+    const renderFrame = (now: number) => {
+      if (!fbA || !fbB) return;
+      const fx = isFxEnabled();
+      const t = fx ? (now - start) * 0.001 : 0.0;
+      const theme = document.documentElement.dataset.theme === 'light' ? 1.0 : 0.0;
+      const aspect = canvas.width / Math.max(canvas.height, 1);
+
+      if (fx) {
+        // Update sporadic localized net-art glitch state (always targets actual text bounds)
+        if (now >= glitch.nextAt && now >= glitch.endAt) {
+          const duration = 120 + Math.random() * 90;
+          glitch.endAt = now + duration;
+          glitch.nextAt = now + 3000 + Math.random() * 3500;
+          glitch.seed = Math.floor(Math.random() * 1000);
+          glitch.type = Math.floor(Math.random() * 3);
+          const xMin = 0.18 + Math.random() * 0.36;
+          const xMax = Math.min(0.84, xMin + 0.18 + Math.random() * 0.22);
+          const topHalf = Math.random() > 0.5;
+          glitch.band = topHalf ? [xMin, xMax, 0.47, 0.67] : [xMin, xMax, 0.29, 0.49];
+          glitch.amt = 0.85;
+        } else if (now < glitch.endAt) {
+          glitch.amt = Math.random() > 0.2 ? 0.85 : 0.35;
+        } else {
+          glitch.amt = 0.0;
+        }
+
+        // Periodic ambient smoke replenishment (stays passive while Hero is out of view or tab hidden)
+        let ambX = 0.5;
+        let ambY = 0.5;
+        let ambPx = 0.5;
+        let ambPy = 0.5;
+        let ambDrop = 0.0;
+
+        if (isVisible && document.visibilityState === 'visible') {
+          if (!ambient.active && now >= ambient.nextAt) {
+            const z = ambientZones[ambient.zoneIdx % ambientZones.length];
+            ambient.zoneIdx = (ambient.zoneIdx + 1) % ambientZones.length;
+            const jitter = () => (Math.random() - 0.5) * 0.06;
+            ambient.x0 = Math.max(0.16, Math.min(0.84, z.x0 + jitter()));
+            ambient.y0 = Math.max(0.22, Math.min(0.76, z.y0 + jitter()));
+            ambient.x1 = Math.max(0.16, Math.min(0.84, z.x1 + jitter()));
+            ambient.y1 = Math.max(0.22, Math.min(0.76, z.y1 + jitter()));
+            ambient.curve = z.curve;
+            ambient.step = 0;
+            ambient.totalSteps = 22;
+            ambient.active = true;
+          }
+
+          if (ambient.active) {
+            const t0 = ambient.step / ambient.totalSteps;
+            const t1 = (ambient.step + 1) / ambient.totalSteps;
+            ambPx = ambient.x0 + (ambient.x1 - ambient.x0) * t0;
+            ambPy =
+              ambient.y0 + (ambient.y1 - ambient.y0) * t0 + Math.sin(t0 * Math.PI) * ambient.curve;
+            ambX = ambient.x0 + (ambient.x1 - ambient.x0) * t1;
+            ambY =
+              ambient.y0 + (ambient.y1 - ambient.y0) * t1 + Math.sin(t1 * Math.PI) * ambient.curve;
+            ambDrop = Math.sin(((ambient.step + 0.5) / ambient.totalSteps) * Math.PI) * 0.65;
+
+            ambient.step += 1;
+            if (ambient.step >= ambient.totalSteps) {
+              ambient.active = false;
+              ambient.nextAt = now + 4500 + Math.random() * 2000;
+            }
+          }
+        }
+
+        const dropStrength = pointer.isDown ? 1.0 : pointer.dropPulse;
+
+        gl.useProgram(trailProg);
+        bindQuad(trailProg);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbB.fb);
+        gl.viewport(0, 0, TRAIL_W, TRAIL_H);
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, fbA.tex);
+        gl.uniform1i(gl.getUniformLocation(trailProg, 'uPrev'), 0);
+        gl.uniform2f(gl.getUniformLocation(trailProg, 'uTexel'), 1 / TRAIL_W, 1 / TRAIL_H);
+        gl.uniform2f(gl.getUniformLocation(trailProg, 'uMouse'), pointer.x, pointer.y);
+        gl.uniform2f(gl.getUniformLocation(trailProg, 'uPrevMouse'), pointer.px, pointer.py);
+        gl.uniform2f(gl.getUniformLocation(trailProg, 'uVel'), pointer.vx, pointer.vy);
+        gl.uniform2f(gl.getUniformLocation(trailProg, 'uAmbPos'), ambX, ambY);
+        gl.uniform2f(gl.getUniformLocation(trailProg, 'uAmbPrevPos'), ambPx, ambPy);
+        gl.uniform1f(gl.getUniformLocation(trailProg, 'uAmbDrop'), ambDrop);
+        gl.uniform1f(gl.getUniformLocation(trailProg, 'uAspect'), aspect);
+        gl.uniform1f(gl.getUniformLocation(trailProg, 'uTime'), t);
+        gl.uniform1f(gl.getUniformLocation(trailProg, 'uDrop'), dropStrength);
+        gl.uniform1f(gl.getUniformLocation(trailProg, 'uStir'), pointer.stir);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+        pointer.px = pointer.x;
+        pointer.py = pointer.y;
+        pointer.vx *= 0.65;
+        pointer.vy *= 0.65;
+        pointer.stir *= 0.68;
+        pointer.dropPulse *= 0.42;
+        if (pointer.stir < 0.01) pointer.stir = 0;
+        if (pointer.dropPulse < 0.01) pointer.dropPulse = 0;
+
+        const swap = fbA;
+        fbA = fbB;
+        fbB = swap;
+      } else {
+        glitch.amt = 0.0;
+      }
+
+      const textAlpha = !textReady
+        ? 0.0
+        : !fx || textRevealStart === 0
+          ? 1.0
+          : Math.min(1, (now - textRevealStart) / 260);
+
+      gl.useProgram(displayProg);
+      bindQuad(displayProg);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, textTex);
+      gl.uniform1i(gl.getUniformLocation(displayProg, 'uTextTex'), 0);
+
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, fbA.tex);
+      gl.uniform1i(gl.getUniformLocation(displayProg, 'uTrailTex'), 1);
+
+      gl.uniform2f(gl.getUniformLocation(displayProg, 'uTrailTexel'), 1 / TRAIL_W, 1 / TRAIL_H);
+      gl.uniform1f(gl.getUniformLocation(displayProg, 'uTime'), t);
+      gl.uniform1f(gl.getUniformLocation(displayProg, 'uTheme'), theme);
+      gl.uniform1f(gl.getUniformLocation(displayProg, 'uFx'), fx ? 1.0 : 0.0);
+      gl.uniform1f(gl.getUniformLocation(displayProg, 'uTextAlpha'), textAlpha);
+      gl.uniform1f(gl.getUniformLocation(displayProg, 'uGlitchAmt'), glitch.amt);
+      gl.uniform1f(gl.getUniformLocation(displayProg, 'uGlitchSeed'), glitch.seed);
+      gl.uniform1f(gl.getUniformLocation(displayProg, 'uGlitchType'), glitch.type);
+      gl.uniform4f(
+        gl.getUniformLocation(displayProg, 'uGlitchBand'),
+        glitch.band[0],
+        glitch.band[1],
+        glitch.band[2],
+        glitch.band[3]
+      );
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    };
+
+    const tick = (now: number) => {
+      if (!isVisible || !isFxEnabled()) {
+        rafId = 0;
+        return;
+      }
+      renderFrame(now);
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const sync = () => {
+      resize();
+      renderFrame(performance.now());
+      if (isVisible && isFxEnabled() && !rafId) {
+        rafId = requestAnimationFrame(tick);
+      } else if ((!isVisible || !isFxEnabled()) && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const toNormalized = (e: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      const nx = (e.clientX - rect.left) / rect.width;
+      const ny = 1.0 - (e.clientY - rect.top) / rect.height;
+      if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return null;
+      return { nx, ny };
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button !== 0 || e.clientY < 84) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('a, button')) return;
+      const pos = toNormalized(e);
+      if (!pos) return;
+      pointer.isDown = true;
+      pointer.x = pos.nx;
+      pointer.y = pos.ny;
+      pointer.px = pos.nx;
+      pointer.py = pos.ny;
+      pointer.dropPulse = 1.0;
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.clientY < 84) {
+        pointer.stir = 0;
+        pointer.vx = 0;
+        pointer.vy = 0;
+        return;
+      }
+      const pos = toNormalized(e);
+      if (!pos) return;
+
+      const vx = pos.nx - pointer.x;
+      const vy = pos.ny - pointer.y;
+      const speed = Math.hypot(vx, vy);
+
+      pointer.px = pointer.x;
+      pointer.py = pointer.y;
+      pointer.x = pos.nx;
+      pointer.y = pos.ny;
+
+      if (speed > 0.0005) {
+        pointer.vx = vx;
+        pointer.vy = vy;
+        pointer.stir = Math.min(1.0, speed * 38.0);
+      }
+    };
+
+    const onPointerUp = () => {
+      pointer.isDown = false;
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries[0]?.isIntersecting ?? true;
+        sync();
+      },
+      { threshold: 0.04 }
+    );
+
+    observer.observe(canvas);
+    window.addEventListener('resize', sync, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true });
+    window.addEventListener('pointercancel', onPointerUp, { passive: true });
+    document.addEventListener('mouseleave', onPointerUp);
+    window.addEventListener('blur', onPointerUp);
+    window.addEventListener('fl:state-change', sync);
+
+    if (!textReady && document.fonts) {
+      Promise.race([
+        document.fonts.load('800 96px "Syne"'),
+        document.fonts.ready,
+        new Promise<void>((r) => setTimeout(r, 450)),
+      ]).then(() => {
+        if (disposed) return;
+        textReady = true;
+        textRevealStart = performance.now();
+        drawTypographyTexture();
+        renderFrame(performance.now());
+      });
+    } else if (!textReady) {
+      textReady = true;
+      textRevealStart = 0;
+      drawTypographyTexture();
+    }
+
+    sync();
+
+    cleanupHeroShader = () => {
+      disposed = true;
+      boundCanvas = null;
+      if (rafId) cancelAnimationFrame(rafId);
+      observer.disconnect();
+      window.removeEventListener('resize', sync);
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      document.removeEventListener('mouseleave', onPointerUp);
+      window.removeEventListener('blur', onPointerUp);
+      window.removeEventListener('fl:state-change', sync);
+    };
+  }
+
+  document.addEventListener('astro:before-preparation', () => {
+    boundCanvas = null;
+    if (cleanupHeroShader) {
+      cleanupHeroShader();
+      cleanupHeroShader = null;
+    }
+  });
+  document.addEventListener('astro:page-load', initSmokeStaticHero);
+  initSmokeStaticHero();
+</script>

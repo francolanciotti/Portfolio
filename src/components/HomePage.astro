@@ -1,0 +1,54 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Hero from './Hero.astro';
+import OpticalCarousel, { type CarouselItem } from './OpticalCarousel.astro';
+import LabSection from './LabSection.astro';
+import AboutSection from './AboutSection.astro';
+import ContactSection from './ContactSection.astro';
+import { getProjectPath, SITE_COPY, type Locale } from '../data/i18n';
+import { PROJECTS } from '../data/projects';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const copy = SITE_COPY[locale];
+const alternatePath = locale === 'es' ? '/en' : '/';
+
+const workCarouselItems: CarouselItem[] = PROJECTS.map((project) => ({
+  slug: project.slug,
+  title: project.locales[locale].title,
+  shortSubtitle: project.locales[locale].shortSubtitle,
+  visualKind: project.visualKind,
+  mediaSrc: project.mediaSrc,
+  posterSrc: project.posterSrc,
+  href: getProjectPath(locale, project.slug),
+}));
+---
+
+<BaseLayout
+  locale={locale}
+  title={copy.seo.homeTitle}
+  description={copy.seo.homeDescription}
+  alternatePath={alternatePath}
+  hideBrandOnHero={true}
+>
+  <Hero locale={locale} />
+
+  <div>
+    <OpticalCarousel
+      id="work"
+      title={copy.sections.workTitle}
+      subtitle={copy.sections.workSubtitle}
+      items={workCarouselItems}
+    />
+  </div>
+
+  <div class="border-t border-[var(--hairline)]">
+    <LabSection locale={locale} />
+  </div>
+
+  <AboutSection locale={locale} />
+  <ContactSection locale={locale} />
+</BaseLayout>

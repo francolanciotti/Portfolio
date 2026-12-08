@@ -1,0 +1,27 @@
+---
+import { getHomePath, SITE_COPY, withBase, type Locale } from '../data/i18n';
+
+interface Props {
+  locale: Locale;
+  alternatePath: string;
+}
+
+const { locale, alternatePath } = Astro.props;
+const copy = SITE_COPY[locale];
+const homePath = getHomePath(locale);
+const switchHref = withBase(alternatePath);
+---
+
+<footer class="border-t border-[var(--hairline)]">
+  <div class="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-6 px-6 py-8 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--fg-muted)] sm:px-10">
+    <div class="flex flex-wrap items-center gap-6">
+      <a href={`${homePath}#work`} data-cursor="link" data-liquid-reveal class="transition-colors hover:text-[var(--fg)]">{copy.nav.work}</a>
+      <a href={`${homePath}#lab`} data-cursor="link" data-liquid-reveal class="transition-colors hover:text-[var(--fg)]">{copy.nav.lab}</a>
+      <a href={`${homePath}#about`} data-cursor="link" data-liquid-reveal class="transition-colors hover:text-[var(--fg)]">{copy.nav.about}</a>
+    </div>
+
+    <a href={switchHref} data-cursor="link" data-liquid-reveal class="text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)]">
+      {copy.nav.otherLangLabel}
+    </a>
+  </div>
+</footer>

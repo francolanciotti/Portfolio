@@ -1,0 +1,321 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Syne", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* =========================================================
+   SEMANTIC TOKENS — DARK DEFAULT (PROPAGANDE / PIVEN)
+   ========================================================= */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #080710;
+  --bg-elevated: #0f0e1c;
+  --fg: #f3f3ef;
+  --fg-muted: rgba(243, 243, 239, 0.54);
+  --fg-faint: rgba(243, 243, 239, 0.28);
+  --hairline: rgba(243, 243, 239, 0.12);
+  --hairline-strong: rgba(243, 243, 239, 0.34);
+  --vignette-mid: rgba(0, 0, 0, 0.42);
+  --vignette-outer: rgba(0, 0, 0, 0.88);
+  --ca-edge-c: rgba(95, 210, 245, 0.16);
+  --ca-edge-m: rgba(240, 82, 138, 0.15);
+  --dialog-backdrop: rgba(5, 4, 11, 0.86);
+  --grain-opacity: 0.045;
+  --pill-track: rgba(243, 243, 239, 0.14);
+}
+
+/* =========================================================
+   SEMANTIC TOKENS — LIGHT EDITORIAL (VANDANA)
+   ========================================================= */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eeede8;
+  --bg-elevated: #e5e4de;
+  --fg: #111111;
+  --fg-muted: rgba(17, 17, 17, 0.78);
+  --fg-faint: rgba(17, 17, 17, 0.62);
+  --hairline: rgba(17, 17, 17, 0.16);
+  --hairline-strong: rgba(17, 17, 17, 0.42);
+  --vignette-mid: rgba(0, 0, 0, 0.28);
+  --vignette-outer: rgba(0, 0, 0, 0.82);
+  --ca-edge-c: rgba(30, 110, 215, 0.11);
+  --ca-edge-m: rgba(205, 45, 95, 0.11);
+  --dialog-backdrop: rgba(232, 230, 224, 0.88);
+  --grain-opacity: 0.032;
+  --pill-track: rgba(17, 17, 17, 0.15);
+}
+
+[data-theme="light"] .font-mono {
+  font-weight: 500;
+}
+
+/* =========================================================
+   BASE
+   ========================================================= */
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--bg);
+    color: var(--fg);
+    overflow-x: clip;
+    transition: background-color 320ms ease, color 320ms ease;
+  }
+
+  ::selection {
+    background-color: var(--fg);
+    color: var(--bg);
+  }
+
+  :focus-visible {
+    outline: 1.5px solid var(--fg);
+    outline-offset: 3px;
+  }
+}
+
+/* =========================================================
+   PIVEN ILYA VIEWPORT VIGNETTE, CHROMATIC EDGE & FILM GRAIN
+   Vignette sits above chromatic edge & grain so corners reach #000000
+   ========================================================= */
+.viewport-grain {
+  position: fixed;
+  inset: -40%;
+  z-index: 43;
+  pointer-events: none;
+  opacity: var(--grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+.viewport-ca-edge {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  pointer-events: none;
+  box-shadow:
+    inset 18px 0 38px -14px var(--ca-edge-c),
+    inset -18px 0 38px -14px var(--ca-edge-m),
+    inset 0 12px 28px -12px var(--ca-edge-c),
+    inset 0 -12px 28px -12px var(--ca-edge-m);
+  backdrop-filter: blur(1.4px) saturate(1.08);
+  -webkit-backdrop-filter: blur(1.4px) saturate(1.08);
+  mask-image: radial-gradient(ellipse 84% 80% at 50% 50%, transparent 72%, black 100%);
+  -webkit-mask-image: radial-gradient(ellipse 84% 80% at 50% 50%, transparent 72%, black 100%);
+  transition: box-shadow 320ms ease;
+}
+
+.viewport-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse farthest-corner at 50% 50%,
+    transparent 80%,
+    var(--vignette-mid) 90%,
+    var(--vignette-outer) 96%,
+    #000000 99.5%
+  );
+  transition: background 320ms ease;
+}
+
+/* =========================================================
+   PIVEN-STYLE LIQUID REVEAL & SMOKE-DISSOLVE REVEALS
+   ========================================================= */
+[data-liquid-reveal] {
+  opacity: 0;
+  will-change: opacity, filter, transform;
+}
+
+[data-liquid-reveal].is-liquid-done {
+  opacity: 1;
+}
+
+html[data-fx="clean"] [data-liquid-reveal] {
+  opacity: 1 !important;
+  filter: none !important;
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-liquid-reveal] {
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+  }
+}
+
+[data-smoke-reveal] {
+  opacity: 0;
+  filter: blur(11px);
+  transform: translate3d(0, 14px, 0) scale(0.992);
+  transition:
+    opacity 780ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 860ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 820ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, filter, transform;
+}
+
+[data-smoke-reveal].is-visible {
+  opacity: 1;
+  filter: blur(0px);
+  transform: none;
+}
+
+/* =========================================================
+   CUSTOM ORGANIC CURSOR (DESKTOP FINE POINTER + MOTION ON)
+   ========================================================= */
+html.has-custom-cursor,
+html.has-custom-cursor * {
+  cursor: none !important;
+}
+
+/* =========================================================
+   MOTION: OFF (DATA-FX="CLEAN") & REDUCED MOTION
+   ========================================================= */
+html[data-fx="clean"] {
+  scroll-behavior: auto;
+}
+
+html[data-fx="clean"] .viewport-grain,
+html[data-fx="clean"] .viewport-ca-edge {
+  display: none;
+}
+
+html[data-fx="clean"] [data-smoke-reveal] {
+  opacity: 1 !important;
+  filter: none !important;
+  transform: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .viewport-grain,
+  .viewport-ca-edge {
+    display: none;
+  }
+  [data-smoke-reveal] {
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* =========================================================
+   LAB EDITORIAL MODAL OVERLAY (z-60 so z-70 custom cursor stays visible)
+   ========================================================= */
+@keyframes dialog-smoke-in {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translate3d(0, 12px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+
+html.modal-open,
+html.modal-open body {
+  overflow: hidden;
+}
+
+.lab-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: var(--dialog-backdrop);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.lab-modal-overlay[hidden] {
+  display: none;
+}
+
+.lab-modal-panel {
+  background-color: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--hairline-strong);
+  max-width: min(760px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  box-shadow: 0 32px 96px rgba(0, 0, 0, 0.56);
+  animation: dialog-smoke-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-lab-dialog-body] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+html[data-fx="clean"] .lab-modal-panel {
+  animation: none;
+}
+
+/* =========================================================
+   ASTRO VIEW TRANSITIONS (SOFT SMOKE CROSS-DISSOLVE)
+   ========================================================= */
+@keyframes vt-smoke-out {
+  from {
+    opacity: 1;
+    filter: blur(0px);
+  }
+  to {
+    opacity: 0;
+    filter: blur(10px);
+  }
+}
+
+@keyframes vt-smoke-in {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-fx="clean"])::view-transition-old(root) {
+    animation: vt-smoke-out 260ms ease both;
+  }
+  html:not([data-fx="clean"])::view-transition-new(root) {
+    animation: vt-smoke-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+html[data-fx="clean"]::view-transition-old(root),
+html[data-fx="clean"]::view-transition-new(root) {
+  animation-duration: 120ms;
+}

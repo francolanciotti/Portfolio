@@ -1,0 +1,449 @@
+---
+import { getHomePath, SITE_COPY, withBase, type Locale } from '../data/i18n';
+
+interface Props {
+  locale: Locale;
+  alternatePath: string;
+  hideBrandOnHero?: boolean;
+}
+
+const { locale, alternatePath, hideBrandOnHero = false } = Astro.props;
+const copy = SITE_COPY[locale];
+const homePath = getHomePath(locale);
+const navItems = [
+  { href: `${homePath}#work`, label: copy.nav.work },
+  { href: `${homePath}#lab`, label: copy.nav.lab },
+  { href: `${homePath}#about`, label: copy.nav.about },
+  { href: `${homePath}#contact`, label: copy.nav.contact },
+];
+const switchHref = withBase(alternatePath);
+---
+
+<header
+  data-site-header
+  data-collapsed="false"
+  class="group fixed top-0 right-0 left-0 z-40 pointer-events-none"
+>
+  <div class="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-5 py-4 sm:px-8 sm:py-5 lg:px-10">
+    <!-- Left: Stacked clean artist/dev signature (hidden while inside Hero on Home) -->
+    <a
+      href={homePath}
+      data-header-brand
+      data-cursor="link"
+      aria-hidden={hideBrandOnHero ? 'true' : undefined}
+      tabindex={hideBrandOnHero ? -1 : undefined}
+      class:list={[
+        'inline-flex min-h-10 shrink-0 flex-col justify-center px-2 -ml-2 font-sans text-xs font-medium uppercase leading-[1.18] tracking-[0.14em] text-[var(--fg)] transition-[opacity,filter,transform] duration-500 hover:opacity-70',
+        hideBrandOnHero
+          ? 'opacity-0 pointer-events-none -translate-y-1'
+          : 'opacity-100 pointer-events-auto translate-y-0',
+      ]}
+    >
+      <span class="block">Franco</span>
+      <span class="block">Lanciotti</span>
+    </a>
+
+    <!-- Right: Expanded top bar in Hero, morphing into clean hamburger after Hero -->
+    <div class="pointer-events-auto relative flex shrink-0 items-center gap-2 sm:gap-3 lg:gap-4">
+      <div
+        data-header-desktop-controls
+        class="hidden items-center gap-2 transition-[opacity,transform] duration-300 md:flex lg:gap-4 group-data-[collapsed=true]:md:pointer-events-none group-data-[collapsed=true]:md:opacity-0 group-data-[collapsed=true]:md:-translate-y-1"
+      >
+        <nav class="flex items-center gap-1 lg:gap-2" aria-label="Primary">
+          {
+            navItems.map((item) => (
+              <a
+                href={item.href}
+                data-cursor="link"
+                class="inline-flex min-h-10 items-center px-2 font-sans text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)] lg:px-2.5"
+              >
+                {item.label}
+              </a>
+            ))
+          }
+        </nav>
+
+        <!-- Vandana-style minimal MOTION pill toggle (desktop top bar) -->
+        <button
+          type="button"
+          data-fx-toggle
+          data-cursor="link"
+          aria-label={copy.a11y.toggleFx}
+          aria-pressed="true"
+          class="group/btn inline-flex min-h-10 cursor-pointer items-center gap-2 px-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)]"
+        >
+          <span>{copy.nav.motionLabel}</span>
+          <span
+            class="relative inline-flex h-4 w-7 items-center rounded-full border border-[var(--hairline)] bg-[var(--pill-track)] p-0.5 transition-colors group-hover/btn:border-[var(--hairline-strong)]"
+            aria-hidden="true"
+          >
+            <span
+              data-motion-knob
+              class="h-2.5 w-2.5 rounded-full bg-current transition-[transform,opacity] duration-200 translate-x-3"
+            ></span>
+          </span>
+        </button>
+
+        <!-- Dark / Light Theme Pill Toggle (desktop top bar) -->
+        <button
+          type="button"
+          data-theme-toggle
+          data-cursor="link"
+          aria-label={copy.a11y.toggleTheme}
+          aria-pressed="false"
+          class="group/btn inline-flex min-h-10 cursor-pointer items-center gap-2 px-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)]"
+        >
+          <span
+            data-theme-label
+            data-label-dark={copy.nav.themeDark}
+            data-label-light={copy.nav.themeLight}
+          >
+            {copy.nav.themeDark}
+          </span>
+          <span
+            class="relative inline-flex h-4 w-7 items-center rounded-full border border-[var(--hairline)] bg-[var(--pill-track)] p-0.5 transition-colors group-hover/btn:border-[var(--hairline-strong)]"
+            aria-hidden="true"
+          >
+            <span
+              data-theme-knob
+              class="h-2.5 w-2.5 rounded-full bg-current transition-[transform,opacity] duration-200 translate-x-0"
+            ></span>
+          </span>
+        </button>
+
+        <a
+          href={switchHref}
+          data-cursor="link"
+          aria-label={copy.a11y.switchLang}
+          class="inline-flex min-h-10 items-center px-2 -mr-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)] lg:px-2.5"
+        >
+          {copy.nav.otherLangLabel}
+        </a>
+      </div>
+
+      <!-- Language link quick access on mobile top bar -->
+      <a
+        href={switchHref}
+        data-cursor="link"
+        aria-label={copy.a11y.switchLang}
+        class="inline-flex min-h-10 items-center px-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)] md:hidden"
+      >
+        {copy.nav.otherLangLabel}
+      </a>
+
+      <!-- Hamburger Trigger: always visible on mobile; fades in on md+ once scrolled past Hero -->
+      <button
+        type="button"
+        data-nav-menu-toggle
+        data-cursor="link"
+        aria-expanded="false"
+        aria-controls="site-nav-drawer"
+        aria-label={copy.a11y.openMenu}
+        data-label-open={copy.a11y.openMenu}
+        data-label-close={copy.a11y.closeMenu}
+        class="inline-flex h-10 w-10 cursor-pointer flex-col items-center justify-center gap-1.5 border border-[var(--hairline-strong)] bg-[var(--bg)]/80 text-[var(--fg)] backdrop-blur-md transition-[opacity,transform,border-color,background-color] duration-300 hover:border-[var(--fg)] md:absolute md:top-1/2 md:right-0 md:-translate-y-1/2 md:opacity-0 md:pointer-events-none md:scale-95 group-data-[collapsed=true]:md:opacity-100 group-data-[collapsed=true]:md:pointer-events-auto group-data-[collapsed=true]:md:scale-100"
+      >
+        <span
+          aria-hidden="true"
+          data-bar-top
+          class="block h-px w-4 bg-current transition-transform duration-200"
+        ></span>
+        <span
+          aria-hidden="true"
+          data-bar-bottom
+          class="block h-px w-4 bg-current transition-transform duration-200"
+        ></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Responsive + Collapsed-Desktop Nav Drawer -->
+  <div id="site-nav-drawer" hidden class="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-10">
+    <div class="pointer-events-auto border border-[var(--hairline-strong)] bg-[var(--bg)]/95 px-5 py-4 shadow-2xl backdrop-blur-md md:ml-auto md:w-72">
+      <nav class="flex flex-col gap-3" aria-label="Primary drawer">
+        {
+          navItems.map((item) => (
+            <a
+              href={item.href}
+              data-cursor="link"
+              data-nav-drawer-link
+              class="font-sans text-xs font-medium uppercase tracking-[0.14em] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)]"
+            >
+              {item.label}
+            </a>
+          ))
+        }
+      </nav>
+
+      <div class="mt-4 flex flex-col gap-1 border-t border-[var(--hairline)] pt-3">
+        <button
+          type="button"
+          data-fx-toggle
+          data-cursor="link"
+          aria-label={copy.a11y.toggleFx}
+          aria-pressed="true"
+          class="group/btn flex min-h-10 w-full cursor-pointer items-center justify-between font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)]"
+        >
+          <span>{copy.nav.motionLabel}</span>
+          <span
+            class="relative inline-flex h-4 w-7 items-center rounded-full border border-[var(--hairline)] bg-[var(--pill-track)] p-0.5 transition-colors group-hover/btn:border-[var(--hairline-strong)]"
+            aria-hidden="true"
+          >
+            <span
+              data-motion-knob
+              class="h-2.5 w-2.5 rounded-full bg-current transition-[transform,opacity] duration-200 translate-x-3"
+            ></span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          data-theme-toggle
+          data-cursor="link"
+          aria-label={copy.a11y.toggleTheme}
+          aria-pressed="false"
+          class="group/btn flex min-h-10 w-full cursor-pointer items-center justify-between font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)]"
+        >
+          <span
+            data-theme-label
+            data-label-dark={copy.nav.themeDark}
+            data-label-light={copy.nav.themeLight}
+          >
+            {copy.nav.themeDark}
+          </span>
+          <span
+            class="relative inline-flex h-4 w-7 items-center rounded-full border border-[var(--hairline)] bg-[var(--pill-track)] p-0.5 transition-colors group-hover/btn:border-[var(--hairline-strong)]"
+            aria-hidden="true"
+          >
+            <span
+              data-theme-knob
+              class="h-2.5 w-2.5 rounded-full bg-current transition-[transform,opacity] duration-200 translate-x-0"
+            ></span>
+          </span>
+        </button>
+
+        <a
+          href={switchHref}
+          data-cursor="link"
+          data-nav-drawer-link
+          aria-label={copy.a11y.switchLang}
+          class="flex min-h-10 w-full items-center justify-between font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)]"
+        >
+          <span>{locale === 'es' ? 'Idioma' : 'Language'}</span>
+          <span class="text-[var(--fg)]">{copy.nav.otherLangLabel}</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<script>
+  function syncMotionPill() {
+    const fx = document.documentElement.dataset.fx === 'clean' ? 'clean' : 'on';
+    document.querySelectorAll<HTMLButtonElement>('[data-fx-toggle]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(fx === 'on'));
+      const knob = btn.querySelector<HTMLElement>('[data-motion-knob]');
+      if (knob) {
+        knob.classList.toggle('translate-x-3', fx === 'on');
+        knob.classList.toggle('translate-x-0', fx === 'clean');
+        knob.classList.toggle('opacity-45', fx === 'clean');
+      }
+    });
+  }
+
+  function syncThemePill() {
+    const isLight = document.documentElement.dataset.theme === 'light';
+    document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(isLight));
+      const label = btn.querySelector<HTMLElement>('[data-theme-label]');
+      if (label) {
+        label.textContent = isLight
+          ? label.dataset.labelLight || 'LIGHT'
+          : label.dataset.labelDark || 'DARK';
+      }
+      const knob = btn.querySelector<HTMLElement>('[data-theme-knob]');
+      if (knob) {
+        knob.classList.toggle('translate-x-3', isLight);
+        knob.classList.toggle('translate-x-0', !isLight);
+      }
+    });
+  }
+
+  let setDrawerOpen: ((open: boolean) => void) | null = null;
+  let cleanupDrawerListeners: (() => void) | null = null;
+
+  function bindHeader() {
+    syncMotionPill();
+    syncThemePill();
+
+    document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]').forEach((btn) => {
+      if (btn.dataset.bound) return;
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = next;
+        try {
+          localStorage.setItem('fl-theme', next);
+        } catch {}
+        syncThemePill();
+        window.dispatchEvent(new CustomEvent('fl:state-change'));
+      });
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('[data-fx-toggle]').forEach((btn) => {
+      if (btn.dataset.bound) return;
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => {
+        const next = document.documentElement.dataset.fx === 'clean' ? 'on' : 'clean';
+        document.documentElement.dataset.fx = next;
+        try {
+          localStorage.setItem('fl-fx', next);
+        } catch {}
+        syncMotionPill();
+        window.dispatchEvent(new CustomEvent('fl:state-change'));
+      });
+    });
+
+    const header = document.querySelector<HTMLElement>('[data-site-header]');
+    const menuBtn = document.querySelector<HTMLButtonElement>('[data-nav-menu-toggle]');
+    const drawer = document.getElementById('site-nav-drawer');
+    if (header && menuBtn && drawer && !menuBtn.dataset.bound) {
+      menuBtn.dataset.bound = '1';
+      const barTop = menuBtn.querySelector<HTMLElement>('[data-bar-top]');
+      const barBottom = menuBtn.querySelector<HTMLElement>('[data-bar-bottom]');
+
+      const setOpen = (open: boolean) => {
+        drawer.hidden = !open;
+        menuBtn.setAttribute('aria-expanded', String(open));
+        menuBtn.setAttribute(
+          'aria-label',
+          open ? menuBtn.dataset.labelClose || 'Close' : menuBtn.dataset.labelOpen || 'Menu'
+        );
+        if (barTop) {
+          barTop.classList.toggle('translate-y-[3.5px]', open);
+          barTop.classList.toggle('rotate-45', open);
+        }
+        if (barBottom) {
+          barBottom.classList.toggle('-translate-y-[3.5px]', open);
+          barBottom.classList.toggle('-rotate-45', open);
+        }
+      };
+
+      setDrawerOpen = setOpen;
+
+      menuBtn.addEventListener('click', () => setOpen(drawer.hidden));
+      drawer.querySelectorAll('[data-nav-drawer-link]').forEach((link) => {
+        link.addEventListener('click', () => setOpen(false));
+      });
+
+      const onDocClick = (e: MouseEvent) => {
+        if (!drawer.hidden && !header.contains(e.target as Node)) {
+          setOpen(false);
+        }
+      };
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && !drawer.hidden) {
+          setOpen(false);
+        }
+      };
+
+      cleanupDrawerListeners?.();
+      document.addEventListener('click', onDocClick);
+      window.addEventListener('keydown', onKeyDown);
+      cleanupDrawerListeners = () => {
+        document.removeEventListener('click', onDocClick);
+        window.removeEventListener('keydown', onKeyDown);
+      };
+    }
+  }
+
+  let heroBrandObserver: IntersectionObserver | null = null;
+  let scrollCollapseCleanup: (() => void) | null = null;
+  let boundBrandEl: HTMLElement | null = null;
+
+  function bindHeaderScrollState() {
+    const header = document.querySelector<HTMLElement>('[data-site-header]');
+    const brand = document.querySelector<HTMLElement>('[data-header-brand]');
+    const desktopControls = document.querySelector<HTMLElement>('[data-header-desktop-controls]');
+    if (!header || !brand) return;
+    if (brand === boundBrandEl) return;
+
+    heroBrandObserver?.disconnect();
+    heroBrandObserver = null;
+    scrollCollapseCleanup?.();
+    scrollCollapseCleanup = null;
+
+    boundBrandEl = brand;
+    const hero = document.querySelector<HTMLElement>('[data-hero-section]');
+
+    const setBrandVisible = (visible: boolean) => {
+      const clean = document.documentElement.dataset.fx === 'clean';
+      brand.classList.toggle('opacity-100', visible);
+      brand.classList.toggle('pointer-events-auto', visible);
+      brand.classList.toggle('translate-y-0', visible);
+      brand.classList.toggle('blur-0', visible);
+
+      brand.classList.toggle('opacity-0', !visible);
+      brand.classList.toggle('pointer-events-none', !visible);
+      brand.classList.toggle('-translate-y-1', !visible);
+      brand.classList.toggle('blur-[6px]', !visible && !clean);
+      brand.setAttribute('aria-hidden', String(!visible));
+      if (visible) brand.removeAttribute('tabindex');
+      else brand.setAttribute('tabindex', '-1');
+    };
+
+    const setCollapsed = (collapsed: boolean) => {
+      header.dataset.collapsed = String(collapsed);
+      if (desktopControls) {
+        desktopControls.toggleAttribute('inert', collapsed);
+        desktopControls.setAttribute('aria-hidden', String(collapsed));
+      }
+      if (!collapsed) {
+        setDrawerOpen?.(false);
+      }
+    };
+
+    if (!hero || !('IntersectionObserver' in window)) {
+      setBrandVisible(true);
+      const onScroll = () => setCollapsed(window.scrollY > 96);
+      onScroll();
+      window.addEventListener('scroll', onScroll, { passive: true });
+      scrollCollapseCleanup = () => window.removeEventListener('scroll', onScroll);
+      return;
+    }
+
+    setBrandVisible(false);
+    setCollapsed(false);
+    heroBrandObserver = new IntersectionObserver(
+      (entries) => {
+        const inHero = entries[0]?.isIntersecting ?? false;
+        setBrandVisible(!inHero);
+        setCollapsed(!inHero);
+      },
+      { threshold: 0.15 }
+    );
+    heroBrandObserver.observe(hero);
+  }
+
+  document.addEventListener('astro:before-preparation', () => {
+    setDrawerOpen?.(false);
+    setDrawerOpen = null;
+    cleanupDrawerListeners?.();
+    cleanupDrawerListeners = null;
+    heroBrandObserver?.disconnect();
+    heroBrandObserver = null;
+    scrollCollapseCleanup?.();
+    scrollCollapseCleanup = null;
+    boundBrandEl = null;
+  });
+  document.addEventListener('astro:page-load', () => {
+    bindHeader();
+    bindHeaderScrollState();
+  });
+  window.addEventListener('fl:state-change', () => {
+    syncMotionPill();
+    syncThemePill();
+  });
+  bindHeader();
+  bindHeaderScrollState();
+</script>

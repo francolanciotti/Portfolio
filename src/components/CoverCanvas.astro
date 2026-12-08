@@ -1,0 +1,88 @@
+---
+import { withBase } from '../data/i18n';
+import type { VisualKind } from '../data/projects';
+
+interface Props {
+  kind: VisualKind;
+  title: string;
+  subtitle: string;
+  mediaSrc?: string;
+  posterSrc?: string;
+  alt: string;
+  aspect?: 'video' | 'square';
+}
+
+const { kind, title, subtitle, mediaSrc, posterSrc, alt, aspect = 'video' } = Astro.props;
+const aspectClass = aspect === 'square' ? 'aspect-[4/3]' : 'aspect-[16/10]';
+const resolveSrc = (s?: string) => (s && s.startsWith('/') ? withBase(s) : s);
+const resolvedMedia = resolveSrc(mediaSrc);
+const resolvedPoster = resolveSrc(posterSrc);
+const isVideo = Boolean(resolvedMedia && /\.(mp4|webm)(\?|$)/i.test(resolvedMedia));
+---
+
+<div class={`relative overflow-hidden bg-[var(--bg-elevated)] ${aspectClass}`}>
+  {
+    resolvedMedia ? (
+      isVideo ? (
+        <video
+          src={resolvedMedia}
+          poster={resolvedPoster}
+          autoplay
+          loop
+          muted
+          playsinline
+          preload="metadata"
+          aria-label={alt}
+          data-motion-video
+          class="h-full w-full object-cover"
+        />
+      ) : (
+        <img src={resolvedMedia} alt={alt} class="h-full w-full object-cover" loading="lazy" />
+      )
+    ) : (
+      <canvas
+        data-cover-canvas
+        data-kind={kind}
+        data-title={title}
+        data-subtitle={subtitle}
+        aria-label={alt}
+        role="img"
+        class="block h-full w-full object-cover"
+      />
+    )
+  }
+</div>
+
+<script>
+  import { renderCoverToCanvas } from '../scripts/coverArtwork';
+  import type { VisualKind } from '../data/projects';
+
+  function syncMotionVideos() {
+    const reduced =
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      document.documentElement.dataset.fx === 'clean';
+
+    document.querySelectorAll<HTMLVideoElement>('[data-motion-video]').forEach((video) => {
+      if (reduced) {
+        video.pause();
+      } else {
+        video.play().catch(() => {});
+      }
+    });
+  }
+
+  function hydrateCoverCanvases() {
+    const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    document.querySelectorAll<HTMLCanvasElement>('[data-cover-canvas]').forEach((canvas) => {
+      const kind = (canvas.dataset.kind || 'hebra') as VisualKind;
+      const title = canvas.dataset.title || '';
+      const subtitle = canvas.dataset.subtitle || '';
+      renderCoverToCanvas(canvas, kind, title, subtitle, theme);
+    });
+    syncMotionVideos();
+  }
+
+  document.addEventListener('astro:page-load', hydrateCoverCanvases);
+  window.addEventListener('fl:state-change', hydrateCoverCanvases);
+  hydrateCoverCanvases();
+</script>

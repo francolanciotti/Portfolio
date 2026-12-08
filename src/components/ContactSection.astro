@@ -1,0 +1,144 @@
+---
+import { SITE_COPY, withBase, type Locale } from '../data/i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const copy = SITE_COPY[locale];
+const resolveHref = (url?: string) => (url && url.startsWith('/') ? withBase(url) : url);
+const cvEsHref = resolveHref(copy.contact.cvEsUrl);
+const cvEnHref = resolveHref(copy.contact.cvEnUrl);
+---
+
+<section id="contact" class="border-t border-[var(--hairline)] py-24 sm:py-32">
+  <div class="mx-auto max-w-[1440px] px-6 sm:px-10">
+    <div class="grid gap-12 lg:grid-cols-12 lg:items-end">
+      <div class="space-y-6 lg:col-span-7">
+        <h2
+          data-liquid-reveal
+          class="font-[var(--font-display)] text-4xl font-bold tracking-tight text-[var(--fg)] sm:text-6xl"
+        >
+          {copy.sections.contactTitle}
+        </h2>
+        <p data-liquid-reveal class="max-w-xl text-base leading-relaxed text-[var(--fg-muted)]">
+          {copy.sections.contactSubtitle}
+        </p>
+
+        <div class="flex flex-wrap items-center gap-4 pt-2">
+          <a
+            href={`mailto:${copy.contact.email}`}
+            data-cursor="link"
+            data-liquid-reveal
+            class="inline-flex min-h-11 items-center border-b border-[var(--fg)] py-1.5 text-lg font-medium text-[var(--fg)] transition-opacity hover:opacity-65 sm:text-2xl"
+          >
+            {copy.contact.email}
+          </a>
+
+          <button
+            type="button"
+            data-copy-email={copy.contact.email}
+            data-label-default={copy.contact.copyEmailLabel}
+            data-label-copied={copy.contact.copiedLabel}
+            data-cursor="link"
+            data-liquid-reveal
+            class="inline-flex min-h-11 cursor-pointer items-center px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)]"
+          >
+            [{copy.contact.copyEmailLabel}]
+          </button>
+        </div>
+      </div>
+
+      <!-- Quiet clean link list -->
+      <div class="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)] font-mono text-xs lg:col-span-4 lg:col-start-9">
+        <a
+          href={copy.contact.githubUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-cursor="link"
+          data-liquid-reveal
+          class="flex items-center justify-between py-4 text-[var(--fg)] transition-opacity hover:opacity-65"
+        >
+          <span>{copy.contact.githubLabel}</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+
+        {
+          cvEsHref || cvEnHref ? (
+            <div
+              data-liquid-reveal
+              class="flex flex-wrap items-center justify-between gap-3 py-4 text-[var(--fg-muted)]"
+            >
+              <span>CV / Resume (PDF)</span>
+              <div class="flex flex-wrap items-center gap-4 text-[var(--fg)]">
+                {cvEsHref && (
+                  <a
+                    href={cvEsHref}
+                    download
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-cursor="link"
+                    class="border-b border-[var(--fg)] pb-0.5 transition-opacity hover:opacity-65"
+                  >
+                    {copy.contact.cvEsLabel} ↓
+                  </a>
+                )}
+                {cvEnHref && (
+                  <a
+                    href={cvEnHref}
+                    download
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-cursor="link"
+                    class="border-b border-[var(--fg)] pb-0.5 transition-opacity hover:opacity-65"
+                  >
+                    {copy.contact.cvEnLabel} ↓
+                  </a>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div
+              data-liquid-reveal
+              class="flex items-center justify-between py-4 text-[var(--fg-muted)]"
+            >
+              <span>{copy.contact.cvEsLabel} / {copy.contact.cvEnLabel}</span>
+              <span class="text-[10px] uppercase text-[var(--fg-faint)]">
+                {copy.contact.cvPending}
+              </span>
+            </div>
+          )
+        }
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  function bindCopyEmail() {
+    document.querySelectorAll<HTMLButtonElement>('[data-copy-email]').forEach((btn) => {
+      if (btn.dataset.bound) return;
+      btn.dataset.bound = '1';
+      let timer: number | undefined;
+      btn.addEventListener('click', async () => {
+        const email = btn.dataset.copyEmail || '';
+        const defaultLabel = btn.dataset.labelDefault || 'Copy';
+        const copiedLabel = btn.dataset.labelCopied || 'Copied';
+        try {
+          await navigator.clipboard.writeText(email);
+          btn.textContent = `[${copiedLabel}]`;
+          window.clearTimeout(timer);
+          timer = window.setTimeout(() => {
+            btn.textContent = `[${defaultLabel}]`;
+          }, 2000);
+        } catch {
+          window.location.href = `mailto:${email}`;
+        }
+      });
+    });
+  }
+
+  document.addEventListener('astro:page-load', bindCopyEmail);
+  bindCopyEmail();
+</script>

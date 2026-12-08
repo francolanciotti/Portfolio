@@ -1,0 +1,54 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { withBase } from '../data/i18n';
+---
+
+<BaseLayout
+  locale="es"
+  title="404 — Franco Lanciotti"
+  description="Página no encontrada / Page not found."
+  alternatePath="/en"
+  noindex={true}
+>
+  <section class="mx-auto flex min-h-[72svh] max-w-3xl flex-col items-start justify-center px-6 pt-28 pb-20 sm:px-10">
+    <p
+      data-liquid-reveal
+      class="font-mono text-xs uppercase tracking-[0.18em] text-[var(--fg-faint)]"
+    >
+      ERROR // 404
+    </p>
+
+    <h1
+      data-liquid-reveal
+      class="mt-4 font-[var(--font-display)] text-4xl font-bold tracking-tight text-[var(--fg)] sm:text-6xl"
+    >
+      Página no encontrada
+    </h1>
+
+    <p
+      data-liquid-reveal
+      class="mt-3 max-w-lg text-base leading-relaxed text-[var(--fg-muted)] sm:text-lg"
+    >
+      La ruta que buscaste no existe o fue movida. / The route you requested could not be found.
+    </p>
+
+    <div class="mt-10 flex flex-wrap items-center gap-4 font-mono text-xs uppercase tracking-[0.14em]">
+      <a
+        href={withBase('/')}
+        data-cursor="link"
+        data-liquid-reveal
+        class="inline-flex min-h-11 items-center border border-[var(--hairline-strong)] px-5 py-2.5 text-[var(--fg)] transition-colors hover:border-[var(--fg)]"
+      >
+        ← Inicio (ES)
+      </a>
+      <a
+        href={withBase('/en')}
+        data-cursor="link"
+        data-liquid-reveal
+        class="inline-flex min-h-11 items-center border border-[var(--hairline)] px-5 py-2.5 text-[var(--fg-muted)] transition-colors hover:border-[var(--hairline-strong)] hover:text-[var(--fg)]"
+      >
+        Home (EN) →
+      </a>
+    </div>
+  </section>
+</BaseLayout>

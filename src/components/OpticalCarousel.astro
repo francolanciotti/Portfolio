@@ -1,0 +1,871 @@
+---
+import CoverCanvas from './CoverCanvas.astro';
+import { withBase } from '../data/i18n';
+import type { VisualKind } from '../data/projects';
+
+export interface CarouselItem {
+  slug: string;
+  title: string;
+  shortSubtitle: string;
+  visualKind: VisualKind;
+  mediaSrc?: string;
+  posterSrc?: string;
+  href?: string;
+  modalId?: string;
+}
+
+interface Props {
+  id: string;
+  title: string;
+  subtitle: string;
+  items: CarouselItem[];
+}
+
+const { id, title, subtitle, items } = Astro.props;
+const resolveAsset = (s?: string) => (s && s.startsWith('/') ? withBase(s) : s);
+const serializedItems = JSON.stringify(
+  items.map((item) => ({
+    ...item,
+    mediaSrc: resolveAsset(item.mediaSrc),
+    posterSrc: resolveAsset(item.posterSrc),
+  }))
+);
+---
+
+<section id={id} class="relative py-20 sm:py-28">
+  <!-- Section Header (quiet editorial alignment) -->
+  <div class="mx-auto mb-10 flex max-w-[1440px] flex-col gap-3 px-6 sm:px-10 md:flex-row md:items-end md:justify-between">
+    <div>
+      <h2
+        data-liquid-reveal
+        class="font-[var(--font-display)] text-3xl font-bold tracking-tight text-[var(--fg)] sm:text-5xl"
+      >
+        {title}
+      </h2>
+    </div>
+    <p data-liquid-reveal class="max-w-md text-sm leading-relaxed text-[var(--fg-muted)]">
+      {subtitle}
+    </p>
+  </div>
+
+  <!-- Curved Optical Lens Stage (Active when MOTION is ON) -->
+  <div data-carousel-root={id} data-items={serializedItems} class="relative">
+    <div
+      data-carousel-webgl-wrap
+      class="relative mx-auto w-full select-none"
+      data-cursor="drag"
+    >
+      <div
+        data-carousel-stage
+        draggable="false"
+        class="relative h-[50vh] min-h-[360px] sm:h-[55vh] sm:min-h-[420px] max-h-[600px] w-full overflow-hidden touch-pan-y select-none [-webkit-user-drag:none]"
+      >
+        <canvas
+          data-carousel-canvas
+          draggable="false"
+          class="block h-full w-full select-none [-webkit-user-drag:none]"
+          aria-hidden="true"
+        ></canvas>
+
+        <!-- Centered Piven-style 4 corner + crosshairs & semantic center trigger -->
+        <div
+          data-carousel-reticle
+          class="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border border-[var(--hairline)]"
+        >
+          <span class="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 font-mono text-sm leading-none text-[var(--fg)] opacity-85" aria-hidden="true">+</span>
+          <span class="absolute top-0 right-0 translate-x-1/2 -translate-y-1/2 font-mono text-sm leading-none text-[var(--fg)] opacity-85" aria-hidden="true">+</span>
+          <span class="absolute bottom-0 left-0 -translate-x-1/2 translate-y-1/2 font-mono text-sm leading-none text-[var(--fg)] opacity-85" aria-hidden="true">+</span>
+          <span class="absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 font-mono text-sm leading-none text-[var(--fg)] opacity-85" aria-hidden="true">+</span>
+          <span class="absolute right-0 bottom-0 left-0 h-px bg-[var(--hairline-strong)] opacity-60" aria-hidden="true"></span>
+        </div>
+
+        <!-- Screen-reader & click link / modal button for the centered item -->
+        <a
+          data-carousel-center-link
+          href={items[0]?.href || '#'}
+          draggable="false"
+          data-cursor="open"
+          class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 select-none [-webkit-user-drag:none] focus-visible:outline"
+          aria-label={items[0]?.title}
+        ></a>
+        <button
+          type="button"
+          data-carousel-center-btn
+          draggable="false"
+          data-cursor="open"
+          class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 cursor-pointer bg-transparent select-none [-webkit-user-drag:none]"
+          aria-label={items[0]?.title}
+        ></button>
+      </div>
+
+      <!-- Minimal Centered Caption & Quiet Controls (Piven Ilya style) -->
+      <div class="mx-auto mt-6 flex max-w-xl flex-col items-center px-6 text-center">
+        <div data-carousel-caption class="space-y-1">
+          <h3
+            data-carousel-active-title
+            data-liquid-reveal
+            class="text-lg font-medium tracking-tight text-[var(--fg)] sm:text-xl"
+          >
+            {items[0]?.title}
+          </h3>
+          <p
+            data-carousel-active-subtitle
+            data-liquid-reveal
+            class="text-sm text-[var(--fg-muted)]"
+          >
+            {items[0]?.shortSubtitle}
+          </p>
+        </div>
+
+        <div class="mt-4 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--fg-muted)]">
+          <button
+            type="button"
+            data-carousel-prev
+            data-cursor="link"
+            aria-label="Previous"
+            class="inline-flex h-11 w-11 cursor-pointer items-center justify-center text-sm transition-colors hover:text-[var(--fg)]"
+          >
+            ←
+          </button>
+          <span data-carousel-counter data-liquid-reveal class="px-2">
+            01 / {String(items.length).padStart(2, '0')}
+          </span>
+          <button
+            type="button"
+            data-carousel-next
+            data-cursor="link"
+            aria-label="Next"
+            class="inline-flex h-11 w-11 cursor-pointer items-center justify-center text-sm transition-colors hover:text-[var(--fg)]"
+          >
+            →
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clean Static Fallback Grid (Shown when MOTION: OFF or Reduced Motion) -->
+    <div
+      data-carousel-static-grid
+      class="mx-auto hidden max-w-[1440px] px-6 sm:px-10"
+    >
+      <div
+        class:list={[
+          'grid grid-cols-1 gap-8',
+          items.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2 lg:grid-cols-4',
+        ]}
+      >
+        {
+          items.map((item) =>
+            item.href ? (
+              <a href={item.href} class="group block space-y-3">
+                <div class="relative border border-[var(--hairline)] transition-colors group-hover:border-[var(--hairline-strong)]">
+                  <CoverCanvas
+                    kind={item.visualKind}
+                    title={item.title}
+                    subtitle={item.shortSubtitle}
+                    mediaSrc={item.mediaSrc}
+                    posterSrc={item.posterSrc}
+                    alt={item.title}
+                  />
+                </div>
+                <div class="space-y-0.5">
+                  <h3 data-liquid-reveal class="text-base font-medium text-[var(--fg)]">
+                    {item.title}
+                  </h3>
+                  <p data-liquid-reveal class="text-xs text-[var(--fg-muted)]">
+                    {item.shortSubtitle}
+                  </p>
+                </div>
+              </a>
+            ) : (
+              <button
+                type="button"
+                data-lab-open={item.slug}
+                class="group block w-full cursor-pointer space-y-3 text-left"
+              >
+                <div class="relative border border-[var(--hairline)] transition-colors group-hover:border-[var(--hairline-strong)]">
+                  <CoverCanvas
+                    kind={item.visualKind}
+                    title={item.title}
+                    subtitle={item.shortSubtitle}
+                    mediaSrc={item.mediaSrc}
+                    posterSrc={item.posterSrc}
+                    alt={item.title}
+                  />
+                </div>
+                <div class="space-y-0.5">
+                  <h3 data-liquid-reveal class="text-base font-medium text-[var(--fg)]">
+                    {item.title}
+                  </h3>
+                  <p data-liquid-reveal class="text-xs text-[var(--fg-muted)]">
+                    {item.shortSubtitle}
+                  </p>
+                </div>
+              </button>
+            )
+          )
+        }
+      </div>
+    </div>
+
+    <!-- Preloaded DOM cover textures decoded natively by the browser for WebGL upload -->
+    <div
+      class="pointer-events-none fixed top-0 -left-[9999px] h-px w-px overflow-hidden opacity-[0.001]"
+      aria-hidden="true"
+    >
+      {
+        items.slice(0, 4).map((item, idx) => {
+          const raw =
+            item.posterSrc ||
+            (item.mediaSrc && !/\.(mp4|webm)(\?|$)/i.test(item.mediaSrc)
+              ? item.mediaSrc
+              : undefined);
+          const resolved = resolveAsset(raw);
+          return resolved ? (
+            <img
+              src={resolved}
+              alt=""
+              loading="eager"
+              decoding="sync"
+              data-carousel-tex-img={String(idx)}
+            />
+          ) : null;
+        })
+      }
+    </div>
+  </div>
+</section>
+
+<script>
+  import { createCoverCanvas } from '../scripts/coverArtwork';
+  import type { VisualKind } from '../data/projects';
+
+  interface CarouselItemClient {
+    slug: string;
+    title: string;
+    shortSubtitle: string;
+    visualKind: VisualKind;
+    mediaSrc?: string;
+    posterSrc?: string;
+    href?: string;
+    modalId?: string;
+  }
+
+  let cleanups: Array<() => void> = [];
+
+  function teardownCarousels() {
+    cleanups.forEach((fn) => fn());
+    cleanups = [];
+  }
+
+  function initOpticalCarousels() {
+    const roots = document.querySelectorAll<HTMLElement>('[data-carousel-root]');
+    roots.forEach((root) => {
+      if (root.dataset.glBound === '1') return;
+      const items: CarouselItemClient[] = JSON.parse(root.dataset.items || '[]');
+      if (!items.length) return;
+      root.dataset.glBound = '1';
+
+      const webglWrap = root.querySelector<HTMLElement>('[data-carousel-webgl-wrap]');
+      const staticGrid = root.querySelector<HTMLElement>('[data-carousel-static-grid]');
+      const stage = root.querySelector<HTMLElement>('[data-carousel-stage]');
+      const canvas = root.querySelector<HTMLCanvasElement>('[data-carousel-canvas]');
+      const reticle = root.querySelector<HTMLElement>('[data-carousel-reticle]');
+      const centerLink = root.querySelector<HTMLAnchorElement>('[data-carousel-center-link]');
+      const centerBtn = root.querySelector<HTMLButtonElement>('[data-carousel-center-btn]');
+      const activeTitleEl = root.querySelector<HTMLElement>('[data-carousel-active-title]');
+      const activeSubEl = root.querySelector<HTMLElement>('[data-carousel-active-subtitle]');
+      const counterEl = root.querySelector<HTMLElement>('[data-carousel-counter]');
+      const prevBtn = root.querySelector<HTMLButtonElement>('[data-carousel-prev]');
+      const nextBtn = root.querySelector<HTMLButtonElement>('[data-carousel-next]');
+
+      if (!webglWrap || !staticGrid || !stage || !canvas || !reticle) return;
+
+      const gl = canvas.getContext('webgl', {
+        alpha: false,
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
+
+      const isCleanMode = () => {
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        return reduced || document.documentElement.dataset.fx === 'clean' || !gl;
+      };
+
+      const toggleModeVisibility = () => {
+        const clean = isCleanMode();
+        webglWrap.classList.toggle('hidden', clean);
+        staticGrid.classList.toggle('hidden', !clean);
+      };
+
+      toggleModeVisibility();
+
+      if (!gl) return;
+
+      const vsSrc = `
+        attribute vec2 aPos;
+        varying vec2 vUv;
+        void main() {
+          vUv = aPos * 0.5 + 0.5;
+          gl_Position = vec4(aPos, 0.0, 1.0);
+        }
+      `;
+
+      const fsSrc = `
+        precision highp float;
+        varying vec2 vUv;
+        uniform sampler2D uTex0;
+        uniform sampler2D uTex1;
+        uniform sampler2D uTex2;
+        uniform sampler2D uTex3;
+        uniform float uCount;
+        uniform float uOffset;
+        uniform float uVel;
+        uniform float uPitchUv;
+        uniform float uCardWUv;
+        uniform float uCardHalfH;
+        uniform float uCurveStart;
+        uniform float uFlareAmt;
+        uniform vec3 uBg;
+        uniform float uFx;
+
+        vec4 sampleItem(float idx, vec2 uv) {
+          if (idx < 0.5) return texture2D(uTex0, uv);
+          if (idx < 1.5) return texture2D(uTex1, uv);
+          if (idx < 2.5) return texture2D(uTex2, uv);
+          return texture2D(uTex3, uv);
+        }
+
+        vec3 evalStrip(float xCoord, float yCoord) {
+          float stripPos = xCoord / uPitchUv + uOffset;
+          float idxRaw = floor(stripPos + 0.5);
+          float localX = (stripPos - idxRaw) * (uPitchUv / uCardWUv) + 0.5;
+          float localY = (yCoord / uCardHalfH) * 0.5 + 0.5;
+
+          // Flip Y for Canvas2D orientation
+          vec2 texUv = vec2(localX, 1.0 - localY);
+
+          float maskX = smoothstep(0.0, 0.005, localX) * (1.0 - smoothstep(0.995, 1.0, localX));
+          float maskY = smoothstep(0.0, 0.007, localY) * (1.0 - smoothstep(0.993, 1.0, localY));
+          float mask = maskX * maskY;
+
+          // Exact integer modulo immune to HLSL/ANGLE reciprocal mod(3.0, 3.0) -> 3.0 precision error
+          float modIdx = idxRaw - uCount * floor(idxRaw / uCount + 0.0001);
+          if (modIdx < -0.5) modIdx += uCount;
+          if (modIdx >= uCount - 0.5) modIdx -= uCount;
+          vec3 texCol = sampleItem(modIdx, clamp(texUv, 0.0, 1.0)).rgb;
+
+          // Subtle dimming on flanking items so center card commands focus
+          float distFromCenter = abs(xCoord) / uPitchUv;
+          float dim = mix(1.0, 0.88, smoothstep(0.35, 1.45, distFromCenter));
+          return mix(uBg, texCol * dim, mask);
+        }
+
+        vec3 sampleGauss(float xB, float yB, float stepX) {
+          if (stepX < 0.0004) return evalStrip(xB, yB);
+          float sy = stepX * 1.45;
+          vec3 acc = evalStrip(xB, yB) * 0.25;
+          acc += (evalStrip(xB - stepX, yB) + evalStrip(xB + stepX, yB)
+                + evalStrip(xB, yB - sy) + evalStrip(xB, yB + sy)) * 0.125;
+          acc += (evalStrip(xB - stepX, yB - sy) + evalStrip(xB + stepX, yB - sy)
+                + evalStrip(xB - stepX, yB + sy) + evalStrip(xB + stepX, yB + sy)) * 0.0625;
+          return acc;
+        }
+
+        void main() {
+          vec2 p = vUv * 2.0 - 1.0;
+
+          float tEdge = clamp((abs(p.x) - uCurveStart) / max(1.0 - uCurveStart, 0.08), 0.0, 1.0);
+          float t2 = tEdge * tEdge;
+          float t4 = t2 * t2;
+          float t6 = t4 * t2;
+
+          // Smooth concave Piven Y-flare: flat across center card, nearly straight on inner neighbor, sweeping steeply in outer 25%
+          float flareY = 1.0 + uFlareAmt * (0.05 * t2 + 0.74 * t4 + 0.21 * t6);
+          float velSkew = clamp(uVel * 0.06, -0.03, 0.03) * p.y * p.y;
+          float xBase = p.x + velSkew;
+
+          // Tight optical chromatic aberration & smooth 9-tap Gaussian defocus strictly near outer edges
+          float tCa = smoothstep(0.58, 1.0, abs(p.x));
+          float tCa2 = tCa * tCa;
+          float caX = 0.013 * tCa2 * sign(p.x) * uFx;
+          float caY = 0.028 * tCa2 * uFx;
+          float bStep = 0.0036 * tCa2 * uFx;
+
+          vec3 col;
+          col.r = sampleGauss(xBase - caX, p.y / (flareY * (1.0 + caY)), bStep).r;
+          col.g = sampleGauss(xBase, p.y / flareY, bStep).g;
+          col.b = sampleGauss(xBase + caX, p.y / (flareY * (1.0 - caY)), bStep).b;
+
+          float sideFade = 1.0 - 0.36 * smoothstep(0.92, 1.0, abs(p.x));
+          col = mix(uBg, col, sideFade);
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `;
+
+      const compile = (type: number, src: string) => {
+        const s = gl.createShader(type);
+        if (!s) return null;
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+          gl.deleteShader(s);
+          return null;
+        }
+        return s;
+      };
+
+      const vs = compile(gl.VERTEX_SHADER, vsSrc);
+      const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+      if (!vs || !fs) return;
+
+      const prog = gl.createProgram();
+      if (!prog) return;
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+
+      gl.useProgram(prog);
+
+      const quad = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+        gl.STATIC_DRAW
+      );
+      const aPos = gl.getAttribLocation(prog, 'aPos');
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+      const textures: WebGLTexture[] = [];
+      const fallbackPixel = new Uint8Array([8, 7, 16, 255]);
+      for (let i = 0; i < 4; i++) {
+        const tex = gl.createTexture()!;
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, fallbackPixel);
+        textures.push(tex);
+      }
+
+      let disposed = false;
+
+      const bindTexSlot = (idx: number) => {
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
+        gl.activeTexture(gl.TEXTURE0 + idx);
+        gl.bindTexture(gl.TEXTURE_2D, textures[idx]);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      };
+
+      const uploadTextureAt = (idx: number, source: HTMLCanvasElement | HTMLImageElement) => {
+        if (disposed || gl.isContextLost() || !gl.isTexture(textures[idx])) return;
+        bindTexSlot(idx);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      };
+
+      const uploadCovers = () => {
+        const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+        items.slice(0, 4).forEach((item, idx) => {
+          const imgEl = root.querySelector<HTMLImageElement>(`[data-carousel-tex-img="${idx}"]`);
+          const uploadProcFallback = () => {
+            const procCanvas = createCoverCanvas(
+              item.visualKind,
+              item.title,
+              item.shortSubtitle,
+              theme
+            );
+            uploadTextureAt(idx, procCanvas);
+          };
+
+          if (imgEl) {
+            const uploadImg = () => {
+              if (disposed || !imgEl.complete || imgEl.naturalWidth === 0) return;
+              uploadTextureAt(idx, imgEl);
+              const glErr = gl.getError();
+              if (glErr) {
+                console.warn('[OpticalCarousel] WebGL error uploading cover:', glErr);
+              }
+              draw();
+              if (isVisible && !isCleanMode()) startLoop();
+            };
+
+            if (imgEl.complete && imgEl.naturalWidth > 0) {
+              uploadImg();
+            } else {
+              uploadProcFallback();
+              imgEl.addEventListener('load', uploadImg, { once: true });
+              if (typeof imgEl.decode === 'function') {
+                imgEl.decode().then(uploadImg).catch(() => {});
+              }
+            }
+            return;
+          }
+
+          uploadProcFallback();
+        });
+      };
+
+      let offset = 0;
+      let targetOffset = 0;
+      let velocity = 0;
+      let isDragging = false;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let dragAxis: 'none' | 'x' | 'y' = 'none';
+      let dragStartOffset = 0;
+      let lastDragX = 0;
+      let dragMoved = 0;
+      let activeIndex = 0;
+      let cardWidthPx = 420;
+      let pitchUv = 0.85;
+      let cardWUv = 0.72;
+      let cardHalfH = 0.72;
+      let curveStart = 0.42;
+      let flareAmt = 1.0;
+
+      const syncActiveUI = (idx: number) => {
+        const modIdx = ((idx % items.length) + items.length) % items.length;
+        const active = items[modIdx];
+        if (!active) return;
+
+        if (activeTitleEl) activeTitleEl.textContent = active.title;
+        if (activeSubEl) activeSubEl.textContent = active.shortSubtitle;
+        if (counterEl) {
+          counterEl.textContent = `${String(modIdx + 1).padStart(2, '0')} / ${String(items.length).padStart(2, '0')}`;
+        }
+
+        if (!isCleanMode()) {
+          if (activeTitleEl) {
+            window.dispatchEvent(new CustomEvent('fl:liquid-reveal', { detail: { el: activeTitleEl } }));
+          }
+          if (activeSubEl) {
+            window.dispatchEvent(new CustomEvent('fl:liquid-reveal', { detail: { el: activeSubEl } }));
+          }
+        }
+
+        if (active.href && centerLink && centerBtn) {
+          centerLink.href = active.href;
+          centerLink.setAttribute('aria-label', active.title);
+          centerLink.classList.remove('hidden');
+          centerBtn.classList.add('hidden');
+        } else if (centerLink && centerBtn) {
+          centerBtn.dataset.openModal = active.modalId || `lab-dialog-${active.slug}`;
+          centerBtn.setAttribute('aria-label', active.title);
+          centerBtn.classList.remove('hidden');
+          centerLink.classList.add('hidden');
+        }
+      };
+
+      const layoutMetrics = () => {
+        const w = stage.clientWidth || 960;
+        const h = stage.clientHeight || 420;
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+        canvas.width = Math.max(1, Math.floor(w * dpr));
+        canvas.height = Math.max(1, Math.floor(h * dpr));
+
+        let targetFlare: number;
+        if (w < 640) {
+          cardWidthPx = Math.min(w * 0.62, h * 0.45 * 1.58);
+          targetFlare = 0.82;
+        } else if (w < 1024) {
+          cardWidthPx = Math.min(w * 0.42, h * 0.45 * 1.58);
+          targetFlare = 0.94;
+        } else {
+          cardWidthPx = Math.min(w * 0.285, h * 0.45 * 1.58);
+          targetFlare = 1.08;
+        }
+        const finalH = cardWidthPx / 1.58;
+
+        cardHalfH = finalH / h;
+        const maxSafeFlare = Math.max(0.25, 0.955 / (cardHalfH * 1.036) - 1.0);
+        flareAmt = Math.min(targetFlare, maxSafeFlare);
+        cardWUv = (cardWidthPx / w) * 2.0;
+        const pitchMul = w < 640 ? 1.09 : w < 1024 ? 1.07 : 1.06;
+        pitchUv = cardWUv * pitchMul;
+        curveStart = cardWUv * 0.5 + 0.018;
+
+        reticle.style.width = `${cardWidthPx + 12}px`;
+        reticle.style.height = `${finalH + 12}px`;
+        if (centerLink) {
+          centerLink.style.width = `${cardWidthPx}px`;
+          centerLink.style.height = `${finalH}px`;
+        }
+        if (centerBtn) {
+          centerBtn.style.width = `${cardWidthPx}px`;
+          centerBtn.style.height = `${finalH}px`;
+        }
+      };
+
+      const draw = () => {
+        if (isCleanMode()) return;
+        const isLight = document.documentElement.dataset.theme === 'light';
+        const bg: [number, number, number] = isLight
+          ? [0.933, 0.929, 0.91]
+          : [0.031, 0.027, 0.063];
+
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.useProgram(prog);
+        gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+        gl.enableVertexAttribArray(aPos);
+        gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+        for (let i = 0; i < 4; i++) {
+          gl.activeTexture(gl.TEXTURE0 + i);
+          gl.bindTexture(gl.TEXTURE_2D, textures[i]);
+          gl.uniform1i(gl.getUniformLocation(prog, `uTex${i}`), i);
+        }
+
+        gl.uniform1f(gl.getUniformLocation(prog, 'uCount'), items.length);
+        gl.uniform1f(gl.getUniformLocation(prog, 'uOffset'), offset);
+        gl.uniform1f(gl.getUniformLocation(prog, 'uVel'), velocity);
+        gl.uniform1f(gl.getUniformLocation(prog, 'uPitchUv'), pitchUv);
+        gl.uniform1f(gl.getUniformLocation(prog, 'uCardWUv'), cardWUv);
+        gl.uniform1f(gl.getUniformLocation(prog, 'uCardHalfH'), cardHalfH);
+        gl.uniform1f(gl.getUniformLocation(prog, 'uCurveStart'), curveStart);
+        gl.uniform1f(gl.getUniformLocation(prog, 'uFlareAmt'), flareAmt);
+        gl.uniform3f(gl.getUniformLocation(prog, 'uBg'), bg[0], bg[1], bg[2]);
+        gl.uniform1f(gl.getUniformLocation(prog, 'uFx'), 1.0);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      };
+
+      let rafId = 0;
+      let isVisible = true;
+
+      const animate = () => {
+        if (!isVisible || isCleanMode()) {
+          rafId = 0;
+          return;
+        }
+
+        if (!isDragging) {
+          if (Math.abs(velocity) > 0.002) {
+            offset += velocity;
+            velocity *= 0.91;
+            targetOffset = Math.round(offset);
+          } else {
+            velocity = 0;
+            offset += (targetOffset - offset) * 0.12;
+          }
+        }
+
+        const nextIdx = Math.round(offset);
+        if (nextIdx !== activeIndex) {
+          activeIndex = nextIdx;
+          syncActiveUI(activeIndex);
+        }
+
+        draw();
+        rafId = requestAnimationFrame(animate);
+      };
+
+      const startLoop = () => {
+        if (!isCleanMode() && isVisible && !rafId) {
+          rafId = requestAnimationFrame(animate);
+        }
+      };
+
+      let capturedPointerId: number | null = null;
+
+      const preventNativeDrag = (e: Event) => {
+        e.preventDefault();
+      };
+
+      const onPointerDown = (e: PointerEvent) => {
+        if (isCleanMode() || e.button !== 0) return;
+        isDragging = true;
+        dragAxis = 'none';
+        capturedPointerId = null;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        lastDragX = e.clientX;
+        dragStartOffset = offset;
+        dragMoved = 0;
+        velocity = 0;
+      };
+
+      const onPointerMove = (e: PointerEvent) => {
+        if (!isDragging) return;
+        const dx = e.clientX - dragStartX;
+        const dy = e.clientY - dragStartY;
+        const stepDx = e.clientX - lastDragX;
+        lastDragX = e.clientX;
+
+        if (dragAxis === 'none') {
+          if (Math.abs(dy) > 5 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+            dragAxis = 'y';
+            isDragging = false;
+            return;
+          }
+          if (Math.abs(dx) >= 5) {
+            dragAxis = 'x';
+          }
+        }
+
+        if (dragAxis !== 'x') return;
+
+        dragMoved = Math.max(dragMoved, Math.abs(dx));
+
+        if (capturedPointerId === null) {
+          capturedPointerId = e.pointerId;
+          try {
+            stage.setPointerCapture(e.pointerId);
+          } catch {}
+        }
+
+        const pxPerItem = (stage.clientWidth * pitchUv) * 0.5;
+        offset = dragStartOffset - dx / Math.max(pxPerItem, 120);
+        velocity = -stepDx / Math.max(pxPerItem, 120);
+      };
+
+      const onPointerUp = (e: PointerEvent) => {
+        if (!isDragging && dragAxis !== 'x') return;
+        isDragging = false;
+        const wasHorizontalDrag = dragAxis === 'x' && dragMoved >= 6;
+        dragAxis = 'none';
+
+        if (capturedPointerId !== null) {
+          try {
+            stage.releasePointerCapture(capturedPointerId);
+          } catch {}
+          capturedPointerId = null;
+        }
+
+        if (!wasHorizontalDrag) {
+          // Click on flanking left/right cards rotates them into center
+          const rect = stage.getBoundingClientRect();
+          const relX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          if (relX < -cardWUv * 0.52) {
+            targetOffset = Math.round(offset) - 1;
+            velocity = 0;
+          } else if (relX > cardWUv * 0.52) {
+            targetOffset = Math.round(offset) + 1;
+            velocity = 0;
+          }
+        } else {
+          targetOffset = Math.round(offset + velocity * 3.5);
+        }
+
+        window.setTimeout(() => {
+          dragMoved = 0;
+        }, 0);
+      };
+
+      // Suppress center link/button click if user just dragged
+      const guardClick = (e: Event) => {
+        if (dragMoved >= 6) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      };
+
+      const onCenterBtnClick = (e: Event) => {
+        if (dragMoved >= 6) {
+          e.preventDefault();
+          return;
+        }
+        const dialogId = centerBtn?.dataset.openModal;
+        if (!dialogId) return;
+        window.dispatchEvent(new CustomEvent('fl:open-lab-modal', { detail: { id: dialogId } }));
+      };
+
+      const onPrev = () => {
+        targetOffset = Math.round(offset) - 1;
+        velocity = 0;
+      };
+      const onNext = () => {
+        targetOffset = Math.round(offset) + 1;
+        velocity = 0;
+      };
+
+      const onWheel = (e: WheelEvent) => {
+        if (isCleanMode()) return;
+        // Respond smoothly to trackpad horizontal swipes or Shift+wheel without blocking vertical page scroll
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) {
+          e.preventDefault();
+          const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+          targetOffset += delta * 0.0025;
+          offset += delta * 0.0025;
+        }
+      };
+
+      const onStateChange = () => {
+        toggleModeVisibility();
+        uploadCovers();
+        layoutMetrics();
+        if (isCleanMode()) {
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        } else {
+          startLoop();
+        }
+      };
+
+      const observer = new IntersectionObserver(
+        (entries) => {
+          isVisible = entries[0]?.isIntersecting ?? true;
+          if (isVisible) startLoop();
+          else if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        },
+        { threshold: 0.05 }
+      );
+
+      stage.addEventListener('dragstart', preventNativeDrag);
+      centerLink?.addEventListener('dragstart', preventNativeDrag);
+      stage.addEventListener('pointerdown', onPointerDown);
+      stage.addEventListener('pointermove', onPointerMove);
+      stage.addEventListener('pointerup', onPointerUp);
+      stage.addEventListener('pointercancel', onPointerUp);
+      stage.addEventListener('wheel', onWheel, { passive: false });
+      centerLink?.addEventListener('click', guardClick);
+      centerBtn?.addEventListener('click', onCenterBtnClick);
+      prevBtn?.addEventListener('click', onPrev);
+      nextBtn?.addEventListener('click', onNext);
+      window.addEventListener('resize', layoutMetrics, { passive: true });
+      window.addEventListener('fl:state-change', onStateChange);
+      observer.observe(stage);
+
+      layoutMetrics();
+      syncActiveUI(0);
+      uploadCovers();
+      startLoop();
+
+      cleanups.push(() => {
+        disposed = true;
+        delete root.dataset.glBound;
+        if (rafId) cancelAnimationFrame(rafId);
+        observer.disconnect();
+        textures.forEach((tex) => gl.deleteTexture(tex));
+        stage.removeEventListener('dragstart', preventNativeDrag);
+        centerLink?.removeEventListener('dragstart', preventNativeDrag);
+        stage.removeEventListener('pointerdown', onPointerDown);
+        stage.removeEventListener('pointermove', onPointerMove);
+        stage.removeEventListener('pointerup', onPointerUp);
+        stage.removeEventListener('pointercancel', onPointerUp);
+        stage.removeEventListener('wheel', onWheel);
+        centerLink?.removeEventListener('click', guardClick);
+        centerBtn?.removeEventListener('click', onCenterBtnClick);
+        prevBtn?.removeEventListener('click', onPrev);
+        nextBtn?.removeEventListener('click', onNext);
+        window.removeEventListener('resize', layoutMetrics);
+        window.removeEventListener('fl:state-change', onStateChange);
+      });
+    });
+  }
+
+  document.addEventListener('astro:before-preparation', teardownCarousels);
+  document.addEventListener('astro:page-load', initOpticalCarousels);
+  initOpticalCarousels();
+</script>

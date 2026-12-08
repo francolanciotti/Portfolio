@@ -1,0 +1,339 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CoverCanvas from './CoverCanvas.astro';
+import { getHomePath, getProjectPath, SITE_COPY, withBase, type Locale } from '../data/i18n';
+import { getNextProject, type Project } from '../data/projects';
+
+interface Props {
+  project: Project;
+  locale: Locale;
+}
+
+const { project, locale } = Astro.props;
+const resolveSrc = (s?: string) => (s && s.startsWith('/') ? withBase(s) : s);
+const hasGalleryMedia = Boolean(project.galleryMedia && project.galleryMedia.length > 0);
+const allPortraitGallery = Boolean(
+  hasGalleryMedia && project.galleryMedia!.every((m) => m.aspect === 'portrait')
+);
+const heroOgImage =
+  project.posterSrc ||
+  (project.mediaSrc && !/\.(mp4|webm)(\?|$)/i.test(project.mediaSrc)
+    ? project.mediaSrc
+    : undefined);
+const copy = SITE_COPY[locale];
+const content = project.locales[locale];
+const nextProject = getNextProject(project.slug);
+const nextContent = nextProject.locales[locale];
+const homeWorkHref = `${getHomePath(locale)}#work`;
+const alternatePath =
+  locale === 'es' ? `/en/work/${project.slug}` : `/proyectos/${project.slug}`;
+---
+
+<BaseLayout
+  locale={locale}
+  title={`${content.title} — ${copy.seo.projectTitleSuffix}`}
+  description={content.summary}
+  alternatePath={alternatePath}
+  ogImage={heroOgImage}
+>
+  <article class="mx-auto max-w-4xl px-6 pt-28 pb-20 sm:px-10 sm:pt-36 sm:pb-28">
+    <!-- Breadcrumb -->
+    <div class="mb-10 flex items-center justify-between gap-4 border-b border-[var(--hairline)] pb-4 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--fg-muted)]">
+      <a
+        href={homeWorkHref}
+        data-cursor="link"
+        data-liquid-reveal
+        class="inline-flex items-center gap-2 transition-colors hover:text-[var(--fg)]"
+      >
+        <span aria-hidden="true">←</span>
+        <span>{copy.caseStudy.backToWork}</span>
+      </a>
+    </div>
+
+    <!-- Editorial Header -->
+    <header class="space-y-6">
+      <h1
+        data-liquid-reveal
+        class="font-[var(--font-display)] text-4xl font-bold tracking-tight text-[var(--fg)] sm:text-6xl"
+      >
+        {content.title}
+      </h1>
+      <p data-liquid-reveal class="max-w-2xl text-lg leading-relaxed text-[var(--fg-muted)] sm:text-xl">
+        {content.summary}
+      </p>
+
+      <!-- Clean Metadata Row -->
+      <dl class="grid grid-cols-1 gap-6 border-t border-b border-[var(--hairline)] py-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <dt
+            data-liquid-reveal
+            class="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--fg-faint)]"
+          >
+            {copy.caseStudy.yearLabel}
+          </dt>
+          <dd data-liquid-reveal class="mt-1 font-mono text-sm text-[var(--fg)]">
+            {content.status ?? project.year}
+          </dd>
+        </div>
+
+        <div>
+          <dt
+            data-liquid-reveal
+            class="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--fg-faint)]"
+          >
+            {copy.caseStudy.categoryLabel}
+          </dt>
+          <dd data-liquid-reveal class="mt-1 text-sm text-[var(--fg)]">{content.category}</dd>
+        </div>
+
+        <div class="sm:col-span-2">
+          <dt
+            data-liquid-reveal
+            class="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--fg-faint)]"
+          >
+            {copy.caseStudy.roleLabel}
+          </dt>
+          <dd data-liquid-reveal class="mt-1 text-sm text-[var(--fg)]">{content.role}</dd>
+        </div>
+      </dl>
+
+      <!-- Stack & Links -->
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <p data-liquid-reveal class="font-mono text-xs leading-relaxed text-[var(--fg-muted)]">
+          {project.stack.join(' · ')}
+        </p>
+
+        <div class="flex shrink-0 flex-wrap items-center gap-4 font-mono text-xs uppercase tracking-[0.12em]">
+          {
+            project.links.live && (
+              <a
+                href={project.links.live}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-cursor="link"
+                data-liquid-reveal
+                class="whitespace-nowrap border-b border-[var(--fg)] pb-0.5 text-[var(--fg)] transition-opacity hover:opacity-65"
+              >
+                {copy.caseStudy.liveLabel} ↗
+              </a>
+            )
+          }
+          {
+            project.links.extra?.map((item) => (
+              <a
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-cursor="link"
+                data-liquid-reveal
+                class="whitespace-nowrap border-b border-[var(--fg)] pb-0.5 text-[var(--fg)] transition-opacity hover:opacity-65"
+              >
+                {item.label[locale]} ↗
+              </a>
+            ))
+          }
+          {
+            project.links.repo && (
+              <a
+                href={project.links.repo}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-cursor="link"
+                data-liquid-reveal
+                class="whitespace-nowrap border-b border-[var(--fg)] pb-0.5 text-[var(--fg)] transition-opacity hover:opacity-65"
+              >
+                {copy.caseStudy.repoLabel} ↗
+              </a>
+            )
+          }
+          {
+            !project.links.repo && !project.links.live && !project.links.extra?.length && project.links.privateNote && (
+              <span data-liquid-reveal class="text-[11px] text-[var(--fg-faint)]">
+                {project.links.privateNote[locale]}
+              </span>
+            )
+          }
+        </div>
+      </div>
+    </header>
+
+    <!-- Hero Visual -->
+    <div data-smoke-reveal class="my-12 border border-[var(--hairline)]">
+      <CoverCanvas
+        kind={project.visualKind}
+        title={content.title}
+        subtitle={content.shortSubtitle}
+        mediaSrc={project.mediaSrc}
+        posterSrc={project.posterSrc}
+        alt={content.title}
+      />
+    </div>
+
+    <!-- Clean Editorial Body -->
+    <div class="space-y-14">
+      <section class="space-y-3">
+        <h2
+          data-liquid-reveal
+          class="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--fg-muted)]"
+        >
+          {copy.caseStudy.challengeTitle}
+        </h2>
+        <p data-liquid-reveal class="text-base leading-relaxed text-[var(--fg)] sm:text-lg">
+          {content.challenge}
+        </p>
+      </section>
+
+      <section class="space-y-6">
+        <h2
+          data-liquid-reveal
+          class="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--fg-muted)]"
+        >
+          {copy.caseStudy.decisionsTitle}
+        </h2>
+        <div class="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
+          {
+            content.decisions.map((decision) => (
+              <div class="py-6">
+                <h3 data-liquid-reveal class="text-lg font-medium text-[var(--fg)]">
+                  {decision.title}
+                </h3>
+                <p
+                  data-liquid-reveal
+                  class="mt-2 text-sm leading-relaxed text-[var(--fg-muted)] sm:text-base"
+                >
+                  {decision.body}
+                </p>
+              </div>
+            ))
+          }
+        </div>
+      </section>
+
+      <section class="space-y-4">
+        <div class="space-y-1">
+          <h2
+            data-liquid-reveal
+            class="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--fg-muted)]"
+          >
+            {copy.caseStudy.galleryTitle}
+          </h2>
+          {!hasGalleryMedia && (
+            <p data-liquid-reveal class="text-xs text-[var(--fg-faint)]">
+              {copy.caseStudy.galleryNote}
+            </p>
+          )}
+        </div>
+        {
+          hasGalleryMedia ? (
+            <div
+              class={`grid gap-6 ${allPortraitGallery && project.galleryMedia!.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
+            >
+              {project.galleryMedia!.map((item) => {
+                const src = resolveSrc(item.src) || item.src;
+                const poster = resolveSrc(item.poster);
+                const isVideo = /\.(mp4|webm)(\?|$)/i.test(src);
+                const frameAspect = item.aspect === 'portrait' ? 'aspect-[3/5]' : 'aspect-[16/10]';
+                return (
+                  <figure class="overflow-hidden border border-[var(--hairline)] bg-[var(--bg-elevated)]">
+                    <div class={`${frameAspect} w-full overflow-hidden`}>
+                      {isVideo ? (
+                        <video
+                          src={src}
+                          poster={poster}
+                          autoplay
+                          loop
+                          muted
+                          playsinline
+                          preload="metadata"
+                          aria-label={item.alt[locale]}
+                          data-motion-video
+                          class="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <img
+                          src={src}
+                          alt={item.alt[locale]}
+                          loading="lazy"
+                          class="h-full w-full object-cover"
+                        />
+                      )}
+                    </div>
+                    {item.caption && (
+                      <figcaption
+                        data-liquid-reveal
+                        class="border-t border-[var(--hairline)] px-4 py-3 font-mono text-[11px] leading-relaxed text-[var(--fg-muted)]"
+                      >
+                        {item.caption[locale]}
+                      </figcaption>
+                    )}
+                  </figure>
+                );
+              })}
+            </div>
+          ) : (
+            <div class="grid gap-4 sm:grid-cols-2">
+              {
+                content.gallerySlots.map((slot) => (
+                  <div class="flex min-h-32 flex-col justify-between border border-[var(--hairline)] p-5">
+                    <span
+                      data-liquid-reveal
+                      class="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--fg-faint)]"
+                    >
+                      {copy.caseStudy.pendingLabel}
+                    </span>
+                    <p data-liquid-reveal class="mt-3 text-sm leading-relaxed text-[var(--fg-muted)]">
+                      {slot}
+                    </p>
+                  </div>
+                ))
+              }
+            </div>
+          )
+        }
+      </section>
+
+      <section class="space-y-3 border-t border-[var(--hairline)] pt-8">
+        <h2
+          data-liquid-reveal
+          class="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--fg-muted)]"
+        >
+          {copy.caseStudy.outcomeTitle}
+        </h2>
+        <p data-liquid-reveal class="text-base leading-relaxed text-[var(--fg)] sm:text-lg">
+          {content.outcome}
+        </p>
+      </section>
+    </div>
+
+    <!-- Next Project -->
+    <nav class="mt-16 border-t border-[var(--hairline)] pt-10" aria-label={copy.caseStudy.nextProjectLabel}>
+      <a
+        href={getProjectPath(locale, nextProject.slug)}
+        data-cursor="link"
+        class="group flex items-center justify-between gap-4 py-4 transition-opacity hover:opacity-70"
+      >
+        <div>
+          <div
+            data-liquid-reveal
+            class="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--fg-faint)]"
+          >
+            {copy.caseStudy.nextProjectLabel}
+          </div>
+          <div
+            data-liquid-reveal
+            class="mt-1 font-[var(--font-display)] text-2xl font-bold text-[var(--fg)]"
+          >
+            {nextContent.title}
+          </div>
+        </div>
+        <span
+          data-liquid-reveal
+          class="font-mono text-xl text-[var(--fg)] transition-transform group-hover:translate-x-1.5"
+          aria-hidden="true"
+        >
+          →
+        </span>
+      </a>
+    </nav>
+  </article>
+</BaseLayout>

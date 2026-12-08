@@ -1,0 +1,37 @@
+---
+import SmokeStaticHero from './SmokeStaticHero.astro';
+import { SITE_COPY, type Locale } from '../data/i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const copy = SITE_COPY[locale];
+---
+
+<section data-hero-section class="relative flex min-h-[100svh] flex-col justify-end overflow-hidden">
+  <SmokeStaticHero firstName={copy.hero.firstName} lastName={copy.hero.lastName} />
+
+  <h1 class="sr-only">
+    {copy.hero.name} — {copy.hero.roleLine}
+  </h1>
+
+  <!-- Bottom Editorial Anchors (Propagande / Vandana silence) -->
+  <div class="relative z-10 mx-auto flex w-full max-w-[1440px] items-end justify-between gap-6 px-6 pb-8 sm:px-10 sm:pb-10">
+    <div class="space-y-1 font-mono text-[11px] uppercase leading-relaxed tracking-[0.12em] text-[var(--fg-muted)]">
+      <p data-liquid-reveal class="text-[var(--fg)]">{copy.hero.roleLine}</p>
+      <p data-liquid-reveal>{copy.hero.locationLine}</p>
+    </div>
+
+    <a
+      href="#work"
+      data-cursor="link"
+      data-liquid-reveal
+      class="inline-flex min-h-10 items-center gap-2 px-2 -mr-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)]"
+    >
+      <span>{copy.hero.scrollLabel}</span>
+      <span aria-hidden="true">↓</span>
+    </a>
+  </div>
+</section>

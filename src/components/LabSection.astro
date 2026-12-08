@@ -1,0 +1,294 @@
+---
+import OpticalCarousel, { type CarouselItem } from './OpticalCarousel.astro';
+import CoverCanvas from './CoverCanvas.astro';
+import { SITE_COPY, type Locale } from '../data/i18n';
+import { LAB_ITEMS } from '../data/lab';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const copy = SITE_COPY[locale];
+
+const labCarouselItems: CarouselItem[] = LAB_ITEMS.map((item) => ({
+  slug: item.slug,
+  title: item.locales[locale].title,
+  shortSubtitle: item.locales[locale].shortSubtitle,
+  visualKind: item.visualKind,
+  mediaSrc: item.mediaSrc,
+  posterSrc: item.posterSrc,
+  modalId: `lab-dialog-${item.slug}`,
+}));
+---
+
+<OpticalCarousel
+  id="lab"
+  title={copy.sections.labTitle}
+  subtitle={copy.sections.labSubtitle}
+  items={labCarouselItems}
+/>
+
+<!-- Accessible z-[60] Editorial Modals (keeps z-[70] custom cursor visible inside) -->
+{
+  LAB_ITEMS.map((item) => {
+    const content = item.locales[locale];
+    return (
+      <div
+        id={`lab-dialog-${item.slug}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`lab-title-${item.slug}`}
+        hidden
+        data-lab-modal
+        data-lenis-prevent
+        class="lab-modal-overlay"
+      >
+        <div class="lab-modal-panel">
+          <div class="flex shrink-0 items-center justify-between border-b border-[var(--hairline)] px-6 py-4 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--fg-muted)]">
+            <span data-lab-modal-text>
+              {item.code} · {item.year}
+            </span>
+            <button
+              type="button"
+              data-lab-close={item.slug}
+              data-cursor="link"
+              data-lab-modal-text
+              aria-label={copy.a11y.closeModal}
+              class="inline-flex min-h-10 cursor-pointer items-center px-2.5 -mr-2.5 text-[var(--fg)] transition-opacity hover:opacity-65"
+            >
+              {copy.labModal.closeLabel} ×
+            </button>
+          </div>
+
+          <div data-lab-dialog-body class="space-y-6 p-6 sm:p-8">
+            <CoverCanvas
+              kind={item.visualKind}
+              title={content.title}
+              subtitle={content.shortSubtitle}
+              mediaSrc={item.mediaSrc}
+              posterSrc={item.posterSrc}
+              alt={content.title}
+            />
+
+            <div class="space-y-2.5">
+              <h3
+                id={`lab-title-${item.slug}`}
+                data-lab-modal-text
+                class="font-[var(--font-display)] text-2xl font-bold tracking-tight text-[var(--fg)]"
+              >
+                {content.title}
+              </h3>
+              <p
+                data-lab-modal-text
+                class="text-sm leading-relaxed text-[var(--fg-muted)] sm:text-base"
+              >
+                {content.description}
+              </p>
+            </div>
+
+            <div class="grid gap-4 border-t border-[var(--hairline)] pt-5 sm:grid-cols-2">
+              <div>
+                <div
+                  data-lab-modal-text
+                  class="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--fg-faint)]"
+                >
+                  {copy.labModal.categoryLabel}
+                </div>
+                <div data-lab-modal-text class="mt-1 text-sm text-[var(--fg)]">
+                  {content.category}
+                </div>
+              </div>
+              <div>
+                <div
+                  data-lab-modal-text
+                  class="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--fg-faint)]"
+                >
+                  {copy.labModal.roleLabel}
+                </div>
+                <div data-lab-modal-text class="mt-1 text-sm text-[var(--fg)]">
+                  {content.role}
+                </div>
+              </div>
+            </div>
+
+            <div class="border-t border-[var(--hairline)] pt-4">
+              <div
+                data-lab-modal-text
+                class="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--fg-faint)]"
+              >
+                {copy.labModal.stackLabel}
+              </div>
+              <p
+                data-lab-modal-text
+                class="mt-1.5 font-mono text-xs leading-relaxed text-[var(--fg-muted)]"
+              >
+                {item.stack.join(' · ')}
+              </p>
+            </div>
+
+            {
+              (item.links?.repo || item.links?.demo) && (
+                <div class="border-t border-[var(--hairline)] pt-4">
+                  <div
+                    data-lab-modal-text
+                    class="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--fg-faint)]"
+                  >
+                    {copy.labModal.linksLabel}
+                  </div>
+                  <div class="mt-2 flex flex-wrap items-center gap-4 font-mono text-xs uppercase tracking-[0.12em]">
+                    {item.links?.repo && (
+                      <a
+                        href={item.links.repo}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-cursor="link"
+                        data-lab-modal-text
+                        class="border-b border-[var(--fg)] pb-0.5 text-[var(--fg)] transition-opacity hover:opacity-65"
+                      >
+                        {copy.caseStudy.repoLabel} ↗
+                      </a>
+                    )}
+                    {item.links?.demo && (
+                      <a
+                        href={item.links.demo}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-cursor="link"
+                        data-lab-modal-text
+                        class="border-b border-[var(--fg)] pb-0.5 text-[var(--fg)] transition-opacity hover:opacity-65"
+                      >
+                        {copy.caseStudy.liveLabel} ↗
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )
+            }
+          </div>
+        </div>
+      </div>
+    );
+  })
+}
+
+<script>
+  let activeModal: HTMLElement | null = null;
+  let lastTrigger: HTMLElement | null = null;
+
+  function isMotionReduced() {
+    return (
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      document.documentElement.dataset.fx === 'clean'
+    );
+  }
+
+  function syncModalVideos(modal: HTMLElement, shouldPlay: boolean) {
+    modal.querySelectorAll<HTMLVideoElement>('video[data-motion-video]').forEach((video) => {
+      if (shouldPlay && !isMotionReduced()) {
+        video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+    });
+  }
+
+  function syncAllModalVideos() {
+    document.querySelectorAll<HTMLElement>('[data-lab-modal]').forEach((modal) => {
+      syncModalVideos(modal, !modal.hidden);
+    });
+  }
+
+  function openLabModal(modalId: string) {
+    const modal = document.getElementById(modalId);
+    if (!modal || !modal.hasAttribute('data-lab-modal')) return;
+
+    if (activeModal && activeModal !== modal) {
+      syncModalVideos(activeModal, false);
+      activeModal.hidden = true;
+    }
+
+    lastTrigger = document.activeElement as HTMLElement | null;
+    modal.hidden = false;
+    activeModal = modal;
+
+    const body = modal.querySelector<HTMLElement>('[data-lab-dialog-body]');
+    if (body) body.scrollTop = 0;
+
+    const closeBtn = modal.querySelector<HTMLElement>('[data-lab-close]');
+    closeBtn?.focus({ preventScroll: true });
+
+    modal.querySelectorAll<HTMLElement>('[data-lab-modal-text]').forEach((el) => {
+      window.dispatchEvent(new CustomEvent('fl:liquid-reveal', { detail: { el } }));
+    });
+
+    syncModalVideos(modal, true);
+    window.dispatchEvent(new CustomEvent('fl:modal-open'));
+  }
+
+  function closeLabModal(modal?: HTMLElement | null) {
+    const target = modal || activeModal;
+    if (!target || target.hidden) return;
+    syncModalVideos(target, false);
+    target.hidden = true;
+    if (activeModal === target) activeModal = null;
+    window.dispatchEvent(new CustomEvent('fl:modal-close'));
+    lastTrigger?.focus?.({ preventScroll: true });
+    lastTrigger = null;
+  }
+
+  function bindLabModals() {
+    document.querySelectorAll<HTMLButtonElement>('[data-lab-open]').forEach((btn) => {
+      if (btn.dataset.bound) return;
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => {
+        const slug = btn.dataset.labOpen;
+        if (slug) openLabModal(`lab-dialog-${slug}`);
+      });
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('[data-lab-close]').forEach((btn) => {
+      if (btn.dataset.bound) return;
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => {
+        const slug = btn.dataset.labClose;
+        const modal = document.getElementById(`lab-dialog-${slug}`);
+        closeLabModal(modal);
+      });
+    });
+
+    document.querySelectorAll<HTMLElement>('[data-lab-modal]').forEach((modal) => {
+      if (modal.dataset.bound) return;
+      modal.dataset.bound = '1';
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeLabModal(modal);
+      });
+    });
+
+    syncAllModalVideos();
+  }
+
+  if (!(window as unknown as Record<string, boolean>).__flLabModalGlobalBound) {
+    (window as unknown as Record<string, boolean>).__flLabModalGlobalBound = true;
+    window.addEventListener('fl:open-lab-modal', (e) => {
+      const id = (e as CustomEvent<{ id?: string }>).detail?.id;
+      if (id) openLabModal(id);
+    });
+    window.addEventListener('fl:state-change', syncAllModalVideos);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && activeModal) {
+        closeLabModal(activeModal);
+      }
+    });
+  }
+
+  document.addEventListener('astro:before-preparation', () => {
+    if (activeModal) {
+      syncModalVideos(activeModal, false);
+      activeModal.hidden = true;
+      activeModal = null;
+    }
+  });
+  document.addEventListener('astro:page-load', bindLabModals);
+  bindLabModals();
+</script>
