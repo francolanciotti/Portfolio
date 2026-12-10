@@ -19,12 +19,8 @@
   --fg-faint: rgba(243, 243, 239, 0.28);
   --hairline: rgba(243, 243, 239, 0.12);
   --hairline-strong: rgba(243, 243, 239, 0.34);
-  --vignette-mid: rgba(0, 0, 0, 0.42);
-  --vignette-outer: rgba(0, 0, 0, 0.88);
-  --ca-edge-c: rgba(95, 210, 245, 0.16);
-  --ca-edge-m: rgba(240, 82, 138, 0.15);
   --dialog-backdrop: rgba(5, 4, 11, 0.86);
-  --grain-opacity: 0.045;
+  --grain-opacity: 0.04;
   --pill-track: rgba(243, 243, 239, 0.14);
 }
 
@@ -40,12 +36,8 @@
   --fg-faint: rgba(17, 17, 17, 0.62);
   --hairline: rgba(17, 17, 17, 0.16);
   --hairline-strong: rgba(17, 17, 17, 0.42);
-  --vignette-mid: rgba(0, 0, 0, 0.28);
-  --vignette-outer: rgba(0, 0, 0, 0.82);
-  --ca-edge-c: rgba(30, 110, 215, 0.11);
-  --ca-edge-m: rgba(205, 45, 95, 0.11);
   --dialog-backdrop: rgba(232, 230, 224, 0.88);
-  --grain-opacity: 0.032;
+  --grain-opacity: 0.055;
   --pill-track: rgba(17, 17, 17, 0.15);
 }
 
@@ -87,49 +79,29 @@
 }
 
 /* =========================================================
-   PIVEN ILYA VIEWPORT VIGNETTE, CHROMATIC EDGE & FILM GRAIN
-   Vignette sits above chromatic edge & grain so corners reach #000000
+   PIVEN ILYA 24FPS FILM GRAIN & CURVED CRT BEZEL VIGNETTE
+   Vignette canvas stays on top of grain so bezel corners reach #000000
    ========================================================= */
 .viewport-grain {
-  position: fixed;
-  inset: -40%;
-  z-index: 43;
-  pointer-events: none;
-  opacity: var(--grain-opacity);
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 180px 180px;
-}
-
-.viewport-ca-edge {
   position: fixed;
   inset: 0;
   z-index: 44;
   pointer-events: none;
-  box-shadow:
-    inset 18px 0 38px -14px var(--ca-edge-c),
-    inset -18px 0 38px -14px var(--ca-edge-m),
-    inset 0 12px 28px -12px var(--ca-edge-c),
-    inset 0 -12px 28px -12px var(--ca-edge-m);
-  backdrop-filter: blur(1.4px) saturate(1.08);
-  -webkit-backdrop-filter: blur(1.4px) saturate(1.08);
-  mask-image: radial-gradient(ellipse 84% 80% at 50% 50%, transparent 72%, black 100%);
-  -webkit-mask-image: radial-gradient(ellipse 84% 80% at 50% 50%, transparent 72%, black 100%);
-  transition: box-shadow 320ms ease;
+  opacity: var(--grain-opacity);
+  mix-blend-mode: normal;
+  background-repeat: repeat;
+  background-size: 256px 256px;
+  will-change: background-position;
 }
 
 .viewport-vignette {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: 46;
   pointer-events: none;
-  background: radial-gradient(
-    ellipse farthest-corner at 50% 50%,
-    transparent 80%,
-    var(--vignette-mid) 90%,
-    var(--vignette-outer) 96%,
-    #000000 99.5%
-  );
-  transition: background 320ms ease;
+  mix-blend-mode: normal;
 }
 
 /* =========================================================
@@ -190,8 +162,7 @@ html[data-fx="clean"] {
   scroll-behavior: auto;
 }
 
-html[data-fx="clean"] .viewport-grain,
-html[data-fx="clean"] .viewport-ca-edge {
+html[data-fx="clean"] .viewport-grain {
   display: none;
 }
 
@@ -206,10 +177,11 @@ html[data-fx="clean"] [data-smoke-reveal] {
   html {
     scroll-behavior: auto;
   }
-  .viewport-grain,
-  .viewport-ca-edge {
+
+  .viewport-grain {
     display: none;
   }
+
   [data-smoke-reveal] {
     opacity: 1 !important;
     filter: none !important;
@@ -227,6 +199,7 @@ html[data-fx="clean"] [data-smoke-reveal] {
     filter: blur(10px);
     transform: translate3d(0, 12px, 0) scale(0.985);
   }
+
   to {
     opacity: 1;
     filter: blur(0);
@@ -289,6 +262,7 @@ html[data-fx="clean"] .lab-modal-panel {
     opacity: 1;
     filter: blur(0px);
   }
+
   to {
     opacity: 0;
     filter: blur(10px);
@@ -300,6 +274,7 @@ html[data-fx="clean"] .lab-modal-panel {
     opacity: 0;
     filter: blur(10px);
   }
+
   to {
     opacity: 1;
     filter: blur(0px);
@@ -310,6 +285,7 @@ html[data-fx="clean"] .lab-modal-panel {
   html:not([data-fx="clean"])::view-transition-old(root) {
     animation: vt-smoke-out 260ms ease both;
   }
+
   html:not([data-fx="clean"])::view-transition-new(root) {
     animation: vt-smoke-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }

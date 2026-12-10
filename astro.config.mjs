@@ -9,7 +9,9 @@ const vercelHost = env?.VERCEL_PROJECT_PRODUCTION_URL || env?.VERCEL_URL;
 const siteUrl =
   env?.SITE_URL ||
   env?.PUBLIC_SITE_URL ||
-  (vercelHost ? `https://${vercelHost.replace(/^https?:\/\//, '')}` : undefined);
+  (vercelHost
+    ? `https://${vercelHost.replace(/^https?:\/\//, '')}`
+    : 'https://portfolio-franco-lanciotti.vercel.app');
 
 export default defineConfig({
   ...(siteUrl ? { site: siteUrl } : {}),

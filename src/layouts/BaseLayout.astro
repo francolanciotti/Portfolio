@@ -30,11 +30,53 @@ const copy = SITE_COPY[locale];
 const faviconHref = withBase('/favicon.svg');
 const ogImagePath = withBase(ogImage);
 const siteBase = Astro.site;
+const siteOrigin = (siteBase ? siteBase.toString() : 'https://portfolio-franco-lanciotti.vercel.app').replace(/\/$/, '');
 const canonicalUrl = siteBase ? new URL(Astro.url.pathname, siteBase).toString() : undefined;
 const alternateUrl = siteBase ? new URL(withBase(alternatePath), siteBase).toString() : undefined;
 const ogImageUrl = siteBase ? new URL(ogImagePath, siteBase).toString() : ogImagePath;
 const esUrl = locale === 'es' ? canonicalUrl : alternateUrl;
 const enUrl = locale === 'en' ? canonicalUrl : alternateUrl;
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Person',
+      name: 'Franco José Lanciotti',
+      alternateName: 'Franco Lanciotti',
+      jobTitle: 'Creative & Frontend Developer',
+      url: siteOrigin,
+      sameAs: ['https://github.com/francolanciotti'],
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: 'La Plata',
+        addressRegion: 'Buenos Aires',
+        addressCountry: 'AR',
+      },
+      alumniOf: {
+        '@type': 'CollegeOrUniversity',
+        name: 'Universidad Nacional de La Plata (UNLP)',
+      },
+      knowsAbout: [
+        'Frontend Development',
+        'Creative Development',
+        'WebGL',
+        'Three.js',
+        'WebAR',
+        'UI/UX Design',
+        'Astro',
+        'React',
+        'TypeScript',
+      ],
+    },
+    {
+      '@type': 'WebSite',
+      name: 'Portfolio - Franco Lanciotti',
+      url: siteOrigin,
+      inLanguage: ['es-AR', 'en-US'],
+    },
+  ],
+};
 ---
 
 <!doctype html>
@@ -66,6 +108,7 @@ const enUrl = locale === 'en' ? canonicalUrl : alternateUrl;
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
+    {!noindex && <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />}
 
     <link rel="icon" type="image/svg+xml" href={faviconHref} />
 
@@ -147,10 +190,9 @@ const enUrl = locale === 'en' ? canonicalUrl : alternateUrl;
       <defs></defs>
     </svg>
 
-    <!-- Piven Ilya film grain, peripheral chromatic edge & deep black-corner vignette (z-46 above header/texts) -->
-    <div class="viewport-grain" aria-hidden="true"></div>
-    <div class="viewport-ca-edge" aria-hidden="true"></div>
-    <div class="viewport-vignette" aria-hidden="true"></div>
+    <!-- Piven Ilya 24fps monochrome film grain & curved CRT bezel vignette (z-46 above header/texts, below z-60 modals & z-70 cursor) -->
+    <div class="viewport-grain" data-film-grain transition:persist="film-grain" aria-hidden="true"></div>
+    <canvas class="viewport-vignette" data-crt-vignette transition:persist="crt-vignette" aria-hidden="true"></canvas>
 
     <Header locale={locale} alternatePath={alternatePath} hideBrandOnHero={hideBrandOnHero} />
 
@@ -392,11 +434,151 @@ const enUrl = locale === 'en' ? canonicalUrl : alternateUrl;
         });
       }
 
+      function initViewportEffects() {
+        const win = window as unknown as Record<string, boolean>;
+        if (win.__flViewportFxBound) return;
+        win.__flViewportFxBound = true;
+
+        const vignetteCanvas = document.querySelector<HTMLCanvasElement>('[data-crt-vignette]');
+        const grainEl = document.querySelector<HTMLElement>('[data-film-grain]');
+
+        const smoothstep = (a: number, b: number, v: number) => {
+          const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+          return t * t * (3 - 2 * t);
+        };
+
+        let vignetteRaf = 0;
+        const drawCrtVignette = () => {
+          vignetteRaf = 0;
+          if (!vignetteCanvas) return;
+          const ctx = vignetteCanvas.getContext('2d');
+          if (!ctx) return;
+
+          const vw = Math.max(window.innerWidth, 1);
+          const vh = Math.max(window.innerHeight, 1);
+          const scale = 640 / Math.max(vw, vh);
+          const w = Math.max(1, Math.round(vw * scale));
+          const h = Math.max(1, Math.round(vh * scale));
+
+          if (vignetteCanvas.width !== w || vignetteCanvas.height !== h) {
+            vignetteCanvas.width = w;
+            vignetteCanvas.height = h;
+          }
+
+          const curve = 0.04;
+          const overscan = 1.02;
+          const corner = 0.031;
+          const soft = 0.007;
+          const edge = 0.06;
+          const edgeAmount = 0.58;
+          const vignette = 0.42;
+
+          const hx = w * 0.5 * overscan;
+          const hy = h * 0.5 * overscan;
+          const minDim = Math.min(w, h);
+          const rad = Math.min(corner * minDim, hx, hy);
+          const softPx = Math.max(0.75, soft * minDim);
+          const edgePx = Math.max(1.0, edge * minDim);
+
+          const img = ctx.createImageData(w, h);
+          const data = img.data;
+
+          for (let y = 0; y < h; y++) {
+            const ny = ((y + 0.5) / h) * 2 - 1;
+            const ny2 = ny * ny;
+            for (let x = 0; x < w; x++) {
+              const nx = ((x + 0.5) / w) * 2 - 1;
+              const nx2 = nx * nx;
+              const sx = Math.abs(nx * (1 + curve * ny2) * (w * 0.5));
+              const sy = Math.abs(ny * (1 + curve * nx2) * (h * 0.5));
+
+              const dx = sx - (hx - rad);
+              const dy = sy - (hy - rad);
+              const sdf =
+                Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) +
+                Math.min(Math.max(dx, dy), 0) -
+                rad;
+
+              const m = smoothstep(-softPx, softPx, sdf);
+              const g = 1 - smoothstep(0, edgePx, -sdf);
+              const sLayer = edgeAmount * g * g;
+              const cLayer = vignette * smoothstep(0.45, 1.0, (nx2 + ny2) * 0.5);
+
+              const idx = (y * w + x) * 4;
+              data[idx + 3] = Math.round((1 - (1 - m) * (1 - sLayer) * (1 - cLayer)) * 255);
+            }
+          }
+
+          ctx.putImageData(img, 0, 0);
+        };
+
+        const scheduleVignetteRedraw = () => {
+          if (vignetteRaf) return;
+          vignetteRaf = requestAnimationFrame(drawCrtVignette);
+        };
+
+        drawCrtVignette();
+        window.addEventListener('resize', scheduleVignetteRedraw, { passive: true });
+
+        let grainRaf = 0;
+        let lastGrainFrame = -1;
+        if (grainEl) {
+          const tile = document.createElement('canvas');
+          tile.width = 256;
+          tile.height = 256;
+          const tctx = tile.getContext('2d');
+          if (tctx) {
+            const tImg = tctx.createImageData(256, 256);
+            const tData = tImg.data;
+            for (let i = 0; i < tData.length; i += 4) {
+              const v = Math.floor(Math.random() * 256);
+              tData[i] = v;
+              tData[i + 1] = v;
+              tData[i + 2] = v;
+              tData[i + 3] = 255;
+            }
+            tctx.putImageData(tImg, 0, 0);
+            grainEl.style.backgroundImage = `url(${tile.toDataURL('image/png')})`;
+          }
+        }
+
+        const stepGrain = (now: number) => {
+          if (!grainEl || document.hidden || isFxClean()) {
+            grainRaf = 0;
+            return;
+          }
+          const frame = Math.floor((now / 1000) * 24);
+          if (frame !== lastGrainFrame) {
+            lastGrainFrame = frame;
+            grainEl.style.backgroundPosition = `${(frame * 73) % 256}px ${(frame * 137) % 256}px`;
+          }
+          grainRaf = requestAnimationFrame(stepGrain);
+        };
+
+        const syncFilmGrain = () => {
+          if (!grainEl || document.hidden || isFxClean()) {
+            if (grainRaf) {
+              cancelAnimationFrame(grainRaf);
+              grainRaf = 0;
+            }
+            return;
+          }
+          if (!grainRaf) {
+            grainRaf = requestAnimationFrame(stepGrain);
+          }
+        };
+
+        document.addEventListener('visibilitychange', syncFilmGrain);
+        window.addEventListener('fl:state-change', syncFilmGrain);
+        syncFilmGrain();
+      }
+
       function initPage() {
         const mainEl = document.getElementById('main-content');
         if (mainEl && mainEl === initializedMain) return;
         initializedMain = mainEl;
         document.documentElement.classList.remove('modal-open');
+        initViewportEffects();
         syncLenis();
         bindSmokeReveals();
         bindLiquidReveals();

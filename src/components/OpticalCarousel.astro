@@ -70,12 +70,12 @@ const serializedItems = JSON.stringify(
         <!-- Centered Piven-style 4 corner + crosshairs & semantic center trigger -->
         <div
           data-carousel-reticle
-          class="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border border-[var(--hairline)]"
+          class="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border border-[var(--hairline)] will-change-transform"
         >
-          <span class="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 font-mono text-sm leading-none text-[var(--fg)] opacity-85" aria-hidden="true">+</span>
-          <span class="absolute top-0 right-0 translate-x-1/2 -translate-y-1/2 font-mono text-sm leading-none text-[var(--fg)] opacity-85" aria-hidden="true">+</span>
-          <span class="absolute bottom-0 left-0 -translate-x-1/2 translate-y-1/2 font-mono text-sm leading-none text-[var(--fg)] opacity-85" aria-hidden="true">+</span>
-          <span class="absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 font-mono text-sm leading-none text-[var(--fg)] opacity-85" aria-hidden="true">+</span>
+          <span data-crosshair="tl" class="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 font-mono text-sm leading-none text-[var(--fg)] opacity-85 will-change-transform" aria-hidden="true">+</span>
+          <span data-crosshair="tr" class="absolute top-0 right-0 translate-x-1/2 -translate-y-1/2 font-mono text-sm leading-none text-[var(--fg)] opacity-85 will-change-transform" aria-hidden="true">+</span>
+          <span data-crosshair="bl" class="absolute bottom-0 left-0 -translate-x-1/2 translate-y-1/2 font-mono text-sm leading-none text-[var(--fg)] opacity-85 will-change-transform" aria-hidden="true">+</span>
+          <span data-crosshair="br" class="absolute right-0 bottom-0 translate-x-1/2 translate-y-1/2 font-mono text-sm leading-none text-[var(--fg)] opacity-85 will-change-transform" aria-hidden="true">+</span>
           <span class="absolute right-0 bottom-0 left-0 h-px bg-[var(--hairline-strong)] opacity-60" aria-hidden="true"></span>
         </div>
 
@@ -271,6 +271,10 @@ const serializedItems = JSON.stringify(
       const stage = root.querySelector<HTMLElement>('[data-carousel-stage]');
       const canvas = root.querySelector<HTMLCanvasElement>('[data-carousel-canvas]');
       const reticle = root.querySelector<HTMLElement>('[data-carousel-reticle]');
+      const crosshairTl = reticle?.querySelector<HTMLElement>('[data-crosshair="tl"]');
+      const crosshairTr = reticle?.querySelector<HTMLElement>('[data-crosshair="tr"]');
+      const crosshairBl = reticle?.querySelector<HTMLElement>('[data-crosshair="bl"]');
+      const crosshairBr = reticle?.querySelector<HTMLElement>('[data-crosshair="br"]');
       const centerLink = root.querySelector<HTMLAnchorElement>('[data-carousel-center-link]');
       const centerBtn = root.querySelector<HTMLButtonElement>('[data-carousel-center-btn]');
       const activeTitleEl = root.querySelector<HTMLElement>('[data-carousel-active-title]');
@@ -326,6 +330,9 @@ const serializedItems = JSON.stringify(
         uniform float uCardHalfH;
         uniform float uCurveStart;
         uniform float uFlareAmt;
+        uniform float uPull;
+        uniform float uMotion;
+        uniform vec2 uParallax;
         uniform vec3 uBg;
         uniform float uFx;
 
@@ -337,10 +344,18 @@ const serializedItems = JSON.stringify(
         }
 
         vec3 evalStrip(float xCoord, float yCoord) {
-          float stripPos = xCoord / uPitchUv + uOffset;
+          float zoom = 1.0 - uPull;
+          float effPitch = uPitchUv * zoom;
+          float effCardW = uCardWUv * zoom;
+          float effHalfH = uCardHalfH * zoom;
+
+          float px = xCoord + uParallax.x;
+          float py = yCoord + uParallax.y;
+
+          float stripPos = px / effPitch + uOffset;
           float idxRaw = floor(stripPos + 0.5);
-          float localX = (stripPos - idxRaw) * (uPitchUv / uCardWUv) + 0.5;
-          float localY = (yCoord / uCardHalfH) * 0.5 + 0.5;
+          float localX = (stripPos - idxRaw) * (effPitch / effCardW) + 0.5;
+          float localY = (py / effHalfH) * 0.5 + 0.5;
 
           // Flip Y for Canvas2D orientation
           vec2 texUv = vec2(localX, 1.0 - localY);
@@ -356,7 +371,7 @@ const serializedItems = JSON.stringify(
           vec3 texCol = sampleItem(modIdx, clamp(texUv, 0.0, 1.0)).rgb;
 
           // Subtle dimming on flanking items so center card commands focus
-          float distFromCenter = abs(xCoord) / uPitchUv;
+          float distFromCenter = abs(px) / effPitch;
           float dim = mix(1.0, 0.88, smoothstep(0.35, 1.45, distFromCenter));
           return mix(uBg, texCol * dim, mask);
         }
@@ -382,23 +397,20 @@ const serializedItems = JSON.stringify(
 
           // Smooth concave Piven Y-flare: flat across center card, nearly straight on inner neighbor, sweeping steeply in outer 25%
           float flareY = 1.0 + uFlareAmt * (0.05 * t2 + 0.74 * t4 + 0.21 * t6);
-          float velSkew = clamp(uVel * 0.06, -0.03, 0.03) * p.y * p.y;
+          float velSkew = clamp(uVel * 0.014, -0.032, 0.032) * p.y * p.y;
           float xBase = p.x + velSkew;
 
-          // Tight optical chromatic aberration & smooth 9-tap Gaussian defocus strictly near outer edges
+          // Tight optical chromatic aberration & smooth 9-tap Gaussian defocus strictly near outer edges + velocity flare
           float tCa = smoothstep(0.58, 1.0, abs(p.x));
           float tCa2 = tCa * tCa;
-          float caX = 0.013 * tCa2 * sign(p.x) * uFx;
-          float caY = 0.028 * tCa2 * uFx;
-          float bStep = 0.0036 * tCa2 * uFx;
+          float caX = (0.013 + 0.014 * uMotion) * tCa2 * sign(p.x) * uFx;
+          float caY = (0.028 + 0.018 * uMotion) * tCa2 * uFx;
+          float bStep = (0.0034 + 0.0038 * uMotion) * tCa2 * uFx;
 
           vec3 col;
           col.r = sampleGauss(xBase - caX, p.y / (flareY * (1.0 + caY)), bStep).r;
           col.g = sampleGauss(xBase, p.y / flareY, bStep).g;
           col.b = sampleGauss(xBase + caX, p.y / (flareY * (1.0 - caY)), bStep).b;
-
-          float sideFade = 1.0 - 0.36 * smoothstep(0.92, 1.0, abs(p.x));
-          col = mix(uBg, col, sideFade);
 
           gl_FragColor = vec4(col, 1.0);
         }
@@ -428,6 +440,21 @@ const serializedItems = JSON.stringify(
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
 
       gl.useProgram(prog);
+
+      const uTexLocs = [0, 1, 2, 3].map((i) => gl.getUniformLocation(prog, `uTex${i}`));
+      const uCountLoc = gl.getUniformLocation(prog, 'uCount');
+      const uOffsetLoc = gl.getUniformLocation(prog, 'uOffset');
+      const uVelLoc = gl.getUniformLocation(prog, 'uVel');
+      const uPitchUvLoc = gl.getUniformLocation(prog, 'uPitchUv');
+      const uCardWUvLoc = gl.getUniformLocation(prog, 'uCardWUv');
+      const uCardHalfHLoc = gl.getUniformLocation(prog, 'uCardHalfH');
+      const uCurveStartLoc = gl.getUniformLocation(prog, 'uCurveStart');
+      const uFlareAmtLoc = gl.getUniformLocation(prog, 'uFlareAmt');
+      const uPullLoc = gl.getUniformLocation(prog, 'uPull');
+      const uMotionLoc = gl.getUniformLocation(prog, 'uMotion');
+      const uParallaxLoc = gl.getUniformLocation(prog, 'uParallax');
+      const uBgLoc = gl.getUniformLocation(prog, 'uBg');
+      const uFxLoc = gl.getUniformLocation(prog, 'uFx');
 
       const quad = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, quad);
@@ -514,14 +541,23 @@ const serializedItems = JSON.stringify(
       };
 
       let offset = 0;
-      let targetOffset = 0;
+      let goal = 0;
       let velocity = 0;
+      let pull = 0;
+      let motionFactor = 0;
+      let crosshairSpread = 0;
       let isDragging = false;
+      let isWheeling = false;
+      let wheelAccum = 0;
+      let lastFrameTime = 0;
+      let camX = 0;
+      let camY = 0;
+      let targetCamX = 0;
+      let targetCamY = 0;
       let dragStartX = 0;
       let dragStartY = 0;
       let dragAxis: 'none' | 'x' | 'y' = 'none';
       let dragStartOffset = 0;
-      let lastDragX = 0;
       let dragMoved = 0;
       let activeIndex = 0;
       let cardWidthPx = 420;
@@ -620,20 +656,43 @@ const serializedItems = JSON.stringify(
         for (let i = 0; i < 4; i++) {
           gl.activeTexture(gl.TEXTURE0 + i);
           gl.bindTexture(gl.TEXTURE_2D, textures[i]);
-          gl.uniform1i(gl.getUniformLocation(prog, `uTex${i}`), i);
+          gl.uniform1i(uTexLocs[i], i);
         }
 
-        gl.uniform1f(gl.getUniformLocation(prog, 'uCount'), items.length);
-        gl.uniform1f(gl.getUniformLocation(prog, 'uOffset'), offset);
-        gl.uniform1f(gl.getUniformLocation(prog, 'uVel'), velocity);
-        gl.uniform1f(gl.getUniformLocation(prog, 'uPitchUv'), pitchUv);
-        gl.uniform1f(gl.getUniformLocation(prog, 'uCardWUv'), cardWUv);
-        gl.uniform1f(gl.getUniformLocation(prog, 'uCardHalfH'), cardHalfH);
-        gl.uniform1f(gl.getUniformLocation(prog, 'uCurveStart'), curveStart);
-        gl.uniform1f(gl.getUniformLocation(prog, 'uFlareAmt'), flareAmt);
-        gl.uniform3f(gl.getUniformLocation(prog, 'uBg'), bg[0], bg[1], bg[2]);
-        gl.uniform1f(gl.getUniformLocation(prog, 'uFx'), 1.0);
+        gl.uniform1f(uCountLoc, items.length);
+        gl.uniform1f(uOffsetLoc, offset);
+        gl.uniform1f(uVelLoc, velocity);
+        gl.uniform1f(uPitchUvLoc, pitchUv);
+        gl.uniform1f(uCardWUvLoc, cardWUv);
+        gl.uniform1f(uCardHalfHLoc, cardHalfH);
+        gl.uniform1f(uCurveStartLoc, curveStart);
+        gl.uniform1f(uFlareAmtLoc, flareAmt);
+        gl.uniform1f(uPullLoc, pull);
+        gl.uniform1f(uMotionLoc, motionFactor);
+        gl.uniform2f(uParallaxLoc, -camX * 0.012, camY * 0.009);
+        gl.uniform3f(uBgLoc, bg[0], bg[1], bg[2]);
+        gl.uniform1f(uFxLoc, 1.0);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
+      };
+
+      const syncReticleDynamics = () => {
+        const pxShiftX = (camX * 5).toFixed(2);
+        const pxShiftY = (camY * 3.5).toFixed(2);
+        reticle.style.transform = `translate3d(${pxShiftX}px, ${pxShiftY}px, 0)`;
+
+        const s = crosshairSpread.toFixed(2);
+        if (crosshairTl) {
+          crosshairTl.style.transform = `translate3d(-${s}px, -${s}px, 0)`;
+        }
+        if (crosshairTr) {
+          crosshairTr.style.transform = `translate3d(${s}px, -${s}px, 0)`;
+        }
+        if (crosshairBl) {
+          crosshairBl.style.transform = `translate3d(-${s}px, ${s}px, 0)`;
+        }
+        if (crosshairBr) {
+          crosshairBr.style.transform = `translate3d(${s}px, ${s}px, 0)`;
+        }
       };
 
       let rafId = 0;
@@ -641,22 +700,46 @@ const serializedItems = JSON.stringify(
       let wheelSnapTimer: number | null = null;
       let isVisible = true;
 
-      const animate = () => {
+      const animate = (now: number) => {
         if (!isVisible || isCleanMode()) {
           rafId = 0;
+          lastFrameTime = 0;
           return;
         }
 
-        if (!isDragging) {
-          if (Math.abs(velocity) > 0.002) {
-            offset += velocity;
-            velocity *= 0.91;
-            targetOffset = Math.round(offset);
-          } else {
-            velocity = 0;
-            offset += (targetOffset - offset) * 0.12;
-          }
-        }
+        const dt = lastFrameTime
+          ? Math.min(Math.max((now - lastFrameTime) / 1000, 0.001), 0.05)
+          : 1 / 60;
+        lastFrameTime = now;
+
+        // Analytical critically-damped spring matching Piven Ilya carousel feel
+        const k = isDragging ? 19.5 : isWheeling ? 6.0 : 4.7;
+        const n = offset - goal;
+        const r = (velocity + k * n) * dt;
+        const decay = Math.exp(-k * dt);
+        offset = goal + (n + r) * decay;
+        velocity = (velocity - r * k) * decay;
+
+        // Asymmetric velocity-driven Z-axis pullback (fast attack, slow floaty release)
+        const targetPull = 0.31 * (1 - Math.exp(-Math.abs(velocity) / 3.35));
+        const pullRate = targetPull > pull ? 0.19 : 0.042;
+        pull += (targetPull - pull) * (1 - Math.pow(1 - pullRate, dt * 60));
+
+        // Motion flare & corner + crosshair spread
+        const targetMotion = Math.min(Math.abs(velocity) * 0.55, 1);
+        const motionRate = targetMotion > motionFactor ? 0.22 : 0.06;
+        motionFactor += (targetMotion - motionFactor) * (1 - Math.pow(1 - motionRate, dt * 60));
+
+        const maxSpread = stage.clientWidth < 640 ? 14 : 26;
+        const targetSpread = targetMotion * maxSpread;
+        const spreadRate = targetSpread > crosshairSpread ? 0.22 : 0.07;
+        crosshairSpread +=
+          (targetSpread - crosshairSpread) * (1 - Math.pow(1 - spreadRate, dt * 60));
+
+        // Gentle mouse-orbit parallax
+        const camFollow = 1 - Math.pow(0.92, dt * 60);
+        camX += (targetCamX - camX) * camFollow;
+        camY += (targetCamY - camY) * camFollow;
 
         const nextIdx = Math.round(offset);
         if (nextIdx !== activeIndex) {
@@ -664,12 +747,14 @@ const serializedItems = JSON.stringify(
           syncActiveUI(activeIndex);
         }
 
+        syncReticleDynamics();
         draw();
         rafId = requestAnimationFrame(animate);
       };
 
       const startLoop = () => {
         if (!isCleanMode() && isVisible && !rafId) {
+          lastFrameTime = 0;
           rafId = requestAnimationFrame(animate);
         }
       };
@@ -694,19 +779,32 @@ const serializedItems = JSON.stringify(
         e.preventDefault();
       };
 
+      const onHoverParallax = (e: PointerEvent) => {
+        if (e.pointerType !== 'mouse' || isCleanMode()) return;
+        const rect = stage.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        targetCamX = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1));
+        targetCamY = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1));
+      };
+
+      const resetParallax = () => {
+        targetCamX = 0;
+        targetCamY = 0;
+      };
+
       const onPointerDown = (e: PointerEvent) => {
         if (isCleanMode() || e.button !== 0) return;
         clearWheelSnap();
+        isWheeling = false;
+        wheelAccum = 0;
         wakeLoop();
         isDragging = true;
         dragAxis = 'none';
         capturedPointerId = null;
         dragStartX = e.clientX;
         dragStartY = e.clientY;
-        lastDragX = e.clientX;
-        dragStartOffset = offset;
+        dragStartOffset = goal;
         dragMoved = 0;
-        velocity = 0;
       };
 
       const onPointerMove = (e: PointerEvent) => {
@@ -714,8 +812,6 @@ const serializedItems = JSON.stringify(
         wakeLoop();
         const dx = e.clientX - dragStartX;
         const dy = e.clientY - dragStartY;
-        const stepDx = e.clientX - lastDragX;
-        lastDragX = e.clientX;
 
         if (dragAxis === 'none') {
           if (Math.abs(dy) > 5 && Math.abs(dy) > Math.abs(dx) * 1.15) {
@@ -740,8 +836,7 @@ const serializedItems = JSON.stringify(
         }
 
         const pxPerItem = (stage.clientWidth * pitchUv) * 0.5;
-        offset = dragStartOffset - dx / Math.max(pxPerItem, 120);
-        velocity = -stepDx / Math.max(pxPerItem, 120);
+        goal = dragStartOffset - dx / Math.max(pxPerItem, 120);
       };
 
       const onPointerUp = (e: PointerEvent) => {
@@ -764,14 +859,18 @@ const serializedItems = JSON.stringify(
           const rect = stage.getBoundingClientRect();
           const relX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
           if (relX < -cardWUv * 0.52) {
-            targetOffset = Math.round(offset) - 1;
-            velocity = 0;
+            goal = Math.round(goal) - 1;
           } else if (relX > cardWUv * 0.52) {
-            targetOffset = Math.round(offset) + 1;
-            velocity = 0;
+            goal = Math.round(goal) + 1;
           }
         } else {
-          targetOffset = Math.round(offset + velocity * 3.5);
+          const flung = goal + Math.max(-1.0, Math.min(1.0, velocity * 0.2));
+          const deltaFromStart = flung - dragStartOffset;
+          if (Math.abs(deltaFromStart) > 0.15) {
+            goal = deltaFromStart > 0 ? Math.ceil(flung) : Math.floor(flung);
+          } else {
+            goal = Math.round(flung);
+          }
         }
 
         window.setTimeout(() => {
@@ -781,9 +880,12 @@ const serializedItems = JSON.stringify(
 
       const resetDragState = () => {
         isDragging = false;
+        isWheeling = false;
         dragAxis = 'none';
         capturedPointerId = null;
         dragMoved = 0;
+        wheelAccum = 0;
+        resetParallax();
       };
 
       // Suppress center link/button click if user just dragged
@@ -806,15 +908,17 @@ const serializedItems = JSON.stringify(
 
       const onPrev = () => {
         clearWheelSnap();
+        isWheeling = false;
+        wheelAccum = 0;
         wakeLoop();
-        targetOffset = Math.round(offset) - 1;
-        velocity = 0;
+        goal = Math.round(goal) - 1;
       };
       const onNext = () => {
         clearWheelSnap();
+        isWheeling = false;
+        wheelAccum = 0;
         wakeLoop();
-        targetOffset = Math.round(offset) + 1;
-        velocity = 0;
+        goal = Math.round(goal) + 1;
       };
 
       const onWheel = (e: WheelEvent) => {
@@ -824,14 +928,27 @@ const serializedItems = JSON.stringify(
           e.preventDefault();
           e.stopPropagation();
           wakeLoop();
+          isWheeling = true;
           const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-          targetOffset += delta * 0.0025;
-          offset += delta * 0.0025;
+          const pxPerItem = (stage.clientWidth * pitchUv) * 0.5;
+          wheelAccum += delta;
+          goal += (delta / Math.max(pxPerItem, 180)) * 1.15;
           clearWheelSnap();
           wheelSnapTimer = window.setTimeout(() => {
-            targetOffset = Math.round(offset);
+            isWheeling = false;
+            const baseIdx = Math.round(offset);
+            if (
+              Math.abs(goal - baseIdx) < 0.5 &&
+              (Math.abs(wheelAccum) >= 55 || Math.abs(velocity) > 1.0)
+            ) {
+              const dir = Math.abs(wheelAccum) >= 55 ? Math.sign(wheelAccum) : Math.sign(velocity);
+              goal = baseIdx + dir;
+            } else {
+              goal = Math.round(goal);
+            }
+            wheelAccum = 0;
             wheelSnapTimer = null;
-          }, 140);
+          }, 150);
         }
       };
 
@@ -866,6 +983,8 @@ const serializedItems = JSON.stringify(
       centerLink?.addEventListener('dragstart', preventNativeDrag);
       stage.addEventListener('pointerdown', onPointerDown);
       stage.addEventListener('pointermove', onPointerMove);
+      stage.addEventListener('pointermove', onHoverParallax, { passive: true });
+      stage.addEventListener('pointerleave', resetParallax);
       window.addEventListener('pointerup', onPointerUp);
       window.addEventListener('pointercancel', onPointerUp);
       window.addEventListener('blur', resetDragState);
@@ -906,6 +1025,8 @@ const serializedItems = JSON.stringify(
         centerLink?.removeEventListener('dragstart', preventNativeDrag);
         stage.removeEventListener('pointerdown', onPointerDown);
         stage.removeEventListener('pointermove', onPointerMove);
+        stage.removeEventListener('pointermove', onHoverParallax);
+        stage.removeEventListener('pointerleave', resetParallax);
         window.removeEventListener('pointerup', onPointerUp);
         window.removeEventListener('pointercancel', onPointerUp);
         window.removeEventListener('blur', resetDragState);
