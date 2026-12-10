@@ -1,5 +1,5 @@
 ---
-import { SITE_COPY, withBase, type Locale } from '../data/i18n';
+import { SITE_COPY, type Locale } from '../data/i18n';
 
 interface Props {
   locale: Locale;
@@ -7,9 +7,6 @@ interface Props {
 
 const { locale } = Astro.props;
 const copy = SITE_COPY[locale];
-const resolveHref = (url?: string) => (url && url.startsWith('/') ? withBase(url) : url);
-const cvEsHref = resolveHref(copy.contact.cvEsUrl);
-const cvEnHref = resolveHref(copy.contact.cvEnUrl);
 ---
 
 <section id="contact" class="border-t border-[var(--hairline)] py-24 sm:py-32">
@@ -63,53 +60,6 @@ const cvEnHref = resolveHref(copy.contact.cvEnUrl);
           <span>{copy.contact.githubLabel}</span>
           <span aria-hidden="true">↗</span>
         </a>
-
-        {
-          cvEsHref || cvEnHref ? (
-            <div
-              data-liquid-reveal
-              class="flex flex-wrap items-center justify-between gap-3 py-4 text-[var(--fg-muted)]"
-            >
-              <span>CV / Resume (PDF)</span>
-              <div class="flex flex-wrap items-center gap-4 text-[var(--fg)]">
-                {cvEsHref && (
-                  <a
-                    href={cvEsHref}
-                    download
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-cursor="link"
-                    class="border-b border-[var(--fg)] pb-0.5 transition-opacity hover:opacity-65"
-                  >
-                    {copy.contact.cvEsLabel} ↓
-                  </a>
-                )}
-                {cvEnHref && (
-                  <a
-                    href={cvEnHref}
-                    download
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-cursor="link"
-                    class="border-b border-[var(--fg)] pb-0.5 transition-opacity hover:opacity-65"
-                  >
-                    {copy.contact.cvEnLabel} ↓
-                  </a>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div
-              data-liquid-reveal
-              class="flex items-center justify-between py-4 text-[var(--fg-muted)]"
-            >
-              <span>{copy.contact.cvEsLabel} / {copy.contact.cvEnLabel}</span>
-              <span class="text-[10px] uppercase text-[var(--fg-faint)]">
-                {copy.contact.cvPending}
-              </span>
-            </div>
-          )
-        }
       </div>
     </div>
   </div>

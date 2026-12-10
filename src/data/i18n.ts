@@ -91,11 +91,6 @@ export interface SiteCopy {
     copiedLabel: string;
     githubUrl: string;
     githubLabel: string;
-    cvEsLabel: string;
-    cvEnLabel: string;
-    cvEsUrl?: string;
-    cvEnUrl?: string;
-    cvPending: string;
   };
   about: {
     paragraphs: string[];
@@ -180,9 +175,6 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
       copiedLabel: 'Copiado al portapapeles',
       githubUrl: 'https://github.com/francolanciotti',
       githubLabel: 'GitHub (@francolanciotti)',
-      cvEsLabel: 'CV en PDF (ES)',
-      cvEnLabel: 'Resume PDF (EN)',
-      cvPending: 'Actualización en curso',
     },
     about: {
       paragraphs: [
@@ -314,9 +306,6 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
       copiedLabel: 'Copied to clipboard',
       githubUrl: 'https://github.com/francolanciotti',
       githubLabel: 'GitHub (@francolanciotti)',
-      cvEsLabel: 'CV PDF (ES)',
-      cvEnLabel: 'Resume PDF (EN)',
-      cvPending: 'Update in progress',
     },
     about: {
       paragraphs: [
