@@ -192,7 +192,9 @@ const structuredData = {
 
     <!-- Piven Ilya 24fps monochrome film grain & curved CRT bezel vignette (z-46 above header/texts, below z-60 modals & z-70 cursor) -->
     <div class="viewport-grain" data-film-grain transition:persist="film-grain" aria-hidden="true"></div>
-    <canvas class="viewport-vignette" data-crt-vignette transition:persist="crt-vignette" aria-hidden="true"></canvas>
+    <canvas class="viewport-vignette viewport-vignette--sides" data-crt-vignette-sides transition:persist="crt-vignette-sides" aria-hidden="true"></canvas>
+    <canvas class="viewport-vignette viewport-vignette--top" data-crt-vignette-top transition:persist="crt-vignette-top" aria-hidden="true"></canvas>
+    <canvas class="viewport-vignette viewport-vignette--bottom" data-crt-vignette-bottom transition:persist="crt-vignette-bottom" aria-hidden="true"></canvas>
 
     <Header locale={locale} alternatePath={alternatePath} hideBrandOnHero={hideBrandOnHero} />
 
@@ -439,7 +441,9 @@ const structuredData = {
         if (win.__flViewportFxBound) return;
         win.__flViewportFxBound = true;
 
-        const vignetteCanvas = document.querySelector<HTMLCanvasElement>('[data-crt-vignette]');
+        const vignetteSidesCanvas = document.querySelector<HTMLCanvasElement>('[data-crt-vignette-sides]');
+        const vignetteTopCanvas = document.querySelector<HTMLCanvasElement>('[data-crt-vignette-top]');
+        const vignetteBottomCanvas = document.querySelector<HTMLCanvasElement>('[data-crt-vignette-bottom]');
         const grainEl = document.querySelector<HTMLElement>('[data-film-grain]');
 
         const smoothstep = (a: number, b: number, v: number) => {
@@ -448,21 +452,39 @@ const structuredData = {
         };
 
         let vignetteRaf = 0;
+        let lastVignetteW = 0;
+        let lastVignetteHCap = 0;
         const drawCrtVignette = () => {
           vignetteRaf = 0;
-          if (!vignetteCanvas) return;
-          const ctx = vignetteCanvas.getContext('2d');
-          if (!ctx) return;
+          if (!vignetteSidesCanvas || !vignetteTopCanvas || !vignetteBottomCanvas) return;
+          const sidesCtx = vignetteSidesCanvas.getContext('2d');
+          const topCtx = vignetteTopCanvas.getContext('2d');
+          const bottomCtx = vignetteBottomCanvas.getContext('2d');
+          if (!sidesCtx || !topCtx || !bottomCtx) return;
 
-          const vw = Math.max(window.innerWidth, 1);
-          const vh = Math.max(window.innerHeight, 1);
+          const vw = Math.max(vignetteTopCanvas.clientWidth || window.innerWidth, 1);
+          const capH = Math.max(vignetteTopCanvas.clientHeight || window.innerHeight * 0.5, 1);
+          const vh = capH * 2;
           const scale = 640 / Math.max(vw, vh);
           const w = Math.max(1, Math.round(vw * scale));
-          const h = Math.max(1, Math.round(vh * scale));
+          const hCap = Math.max(1, Math.round(capH * scale));
+          const h = hCap * 2;
 
-          if (vignetteCanvas.width !== w || vignetteCanvas.height !== h) {
-            vignetteCanvas.width = w;
-            vignetteCanvas.height = h;
+          if (w === lastVignetteW && hCap === lastVignetteHCap) return;
+          lastVignetteW = w;
+          lastVignetteHCap = hCap;
+
+          if (vignetteSidesCanvas.width !== w || vignetteSidesCanvas.height !== 1) {
+            vignetteSidesCanvas.width = w;
+            vignetteSidesCanvas.height = 1;
+          }
+          if (vignetteTopCanvas.width !== w || vignetteTopCanvas.height !== hCap) {
+            vignetteTopCanvas.width = w;
+            vignetteTopCanvas.height = hCap;
+          }
+          if (vignetteBottomCanvas.width !== w || vignetteBottomCanvas.height !== hCap) {
+            vignetteBottomCanvas.width = w;
+            vignetteBottomCanvas.height = hCap;
           }
 
           const curve = 0.04;
@@ -480,36 +502,62 @@ const structuredData = {
           const softPx = Math.max(0.75, soft * minDim);
           const edgePx = Math.max(1.0, edge * minDim);
 
-          const img = ctx.createImageData(w, h);
-          const data = img.data;
-
-          for (let y = 0; y < h; y++) {
-            const ny = ((y + 0.5) / h) * 2 - 1;
+          const evalAlpha = (nx: number, ny: number) => {
+            const nx2 = nx * nx;
             const ny2 = ny * ny;
+            const sx = Math.abs(nx * (1 + curve * ny2) * (w * 0.5));
+            const sy = Math.abs(ny * (1 + curve * nx2) * (h * 0.5));
+
+            const dx = sx - (hx - rad);
+            const dy = sy - (hy - rad);
+            const sdf =
+              Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) +
+              Math.min(Math.max(dx, dy), 0) -
+              rad;
+
+            const m = smoothstep(-softPx, softPx, sdf);
+            const g = 1 - smoothstep(0, edgePx, -sdf);
+            const sLayer = edgeAmount * g * g;
+            const cLayer = vignette * smoothstep(0.45, 1.0, (nx2 + ny2) * 0.5);
+
+            return 1 - (1 - m) * (1 - sLayer) * (1 - cLayer);
+          };
+
+          const sidesImg = sidesCtx.createImageData(w, 1);
+          const sidesData = sidesImg.data;
+          const topImg = topCtx.createImageData(w, hCap);
+          const topData = topImg.data;
+          const bottomImg = bottomCtx.createImageData(w, hCap);
+          const bottomData = bottomImg.data;
+
+          const nxArr = new Float32Array(w);
+          const midAlpha = new Float32Array(w);
+
+          for (let x = 0; x < w; x++) {
+            const nx = ((x + 0.5) / w) * 2 - 1;
+            const aMid = evalAlpha(nx, 0);
+            nxArr[x] = nx;
+            midAlpha[x] = aMid;
+            sidesData[x * 4 + 3] = Math.round(aMid * 255);
+          }
+
+          for (let y = 0; y < hCap; y++) {
+            const ny = ((y + 0.5) / h) * 2 - 1;
+            const mirrorY = hCap - 1 - y;
             for (let x = 0; x < w; x++) {
-              const nx = ((x + 0.5) / w) * 2 - 1;
-              const nx2 = nx * nx;
-              const sx = Math.abs(nx * (1 + curve * ny2) * (w * 0.5));
-              const sy = Math.abs(ny * (1 + curve * nx2) * (h * 0.5));
+              const aTotal = evalAlpha(nxArr[x], ny);
+              const denom = 1 - midAlpha[x];
+              const aCap = denom > 1e-6 ? Math.max(0, 1 - (1 - aTotal) / denom) : 0;
+              const byte = Math.round(aCap * 255);
 
-              const dx = sx - (hx - rad);
-              const dy = sy - (hy - rad);
-              const sdf =
-                Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) +
-                Math.min(Math.max(dx, dy), 0) -
-                rad;
-
-              const m = smoothstep(-softPx, softPx, sdf);
-              const g = 1 - smoothstep(0, edgePx, -sdf);
-              const sLayer = edgeAmount * g * g;
-              const cLayer = vignette * smoothstep(0.45, 1.0, (nx2 + ny2) * 0.5);
-
-              const idx = (y * w + x) * 4;
-              data[idx + 3] = Math.round((1 - (1 - m) * (1 - sLayer) * (1 - cLayer)) * 255);
+              topData[(y * w + x) * 4 + 3] = byte;
+              bottomData[(mirrorY * w + x) * 4 + 3] = byte;
             }
           }
 
-          ctx.putImageData(img, 0, 0);
+          sidesCtx.putImageData(sidesImg, 0, 0);
+          topCtx.putImageData(topImg, 0, 0);
+          bottomCtx.putImageData(bottomImg, 0, 0);
         };
 
         const scheduleVignetteRedraw = () => {
@@ -519,6 +567,7 @@ const structuredData = {
 
         drawCrtVignette();
         window.addEventListener('resize', scheduleVignetteRedraw, { passive: true });
+        window.addEventListener('orientationchange', scheduleVignetteRedraw, { passive: true });
 
         let grainRaf = 0;
         let lastGrainFrame = -1;
