@@ -797,7 +797,8 @@ const { firstName, lastName } = Astro.props;
 
     const observer = new IntersectionObserver(
       (entries) => {
-        isVisible = entries[0]?.isIntersecting ?? true;
+        const latest = entries[entries.length - 1];
+        isVisible = latest ? latest.isIntersecting : true;
         sync();
       },
       { threshold: 0.04 }
@@ -838,6 +839,7 @@ const { firstName, lastName } = Astro.props;
       boundCanvas = null;
       if (rafId) cancelAnimationFrame(rafId);
       observer.disconnect();
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
       window.removeEventListener('resize', sync);
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
@@ -849,13 +851,16 @@ const { firstName, lastName } = Astro.props;
     };
   }
 
-  document.addEventListener('astro:before-preparation', () => {
-    boundCanvas = null;
-    if (cleanupHeroShader) {
-      cleanupHeroShader();
-      cleanupHeroShader = null;
-    }
-  });
-  document.addEventListener('astro:page-load', initSmokeStaticHero);
+  if (!(window as unknown as Record<string, boolean>).__flHeroGlobalBound) {
+    (window as unknown as Record<string, boolean>).__flHeroGlobalBound = true;
+    document.addEventListener('astro:before-swap', () => {
+      boundCanvas = null;
+      if (cleanupHeroShader) {
+        cleanupHeroShader();
+        cleanupHeroShader = null;
+      }
+    });
+    document.addEventListener('astro:page-load', initSmokeStaticHero);
+  }
   initSmokeStaticHero();
 </script>

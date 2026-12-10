@@ -637,6 +637,8 @@ const serializedItems = JSON.stringify(
       };
 
       let rafId = 0;
+      let postMountRaf = 0;
+      let wheelSnapTimer: number | null = null;
       let isVisible = true;
 
       const animate = () => {
@@ -672,6 +674,20 @@ const serializedItems = JSON.stringify(
         }
       };
 
+      const wakeLoop = () => {
+        if (disposed || isCleanMode()) return;
+        isVisible = true;
+        if (canvas.width <= 1 || canvas.height <= 1) layoutMetrics();
+        startLoop();
+      };
+
+      const clearWheelSnap = () => {
+        if (wheelSnapTimer !== null) {
+          window.clearTimeout(wheelSnapTimer);
+          wheelSnapTimer = null;
+        }
+      };
+
       let capturedPointerId: number | null = null;
 
       const preventNativeDrag = (e: Event) => {
@@ -680,6 +696,8 @@ const serializedItems = JSON.stringify(
 
       const onPointerDown = (e: PointerEvent) => {
         if (isCleanMode() || e.button !== 0) return;
+        clearWheelSnap();
+        wakeLoop();
         isDragging = true;
         dragAxis = 'none';
         capturedPointerId = null;
@@ -693,6 +711,7 @@ const serializedItems = JSON.stringify(
 
       const onPointerMove = (e: PointerEvent) => {
         if (!isDragging) return;
+        wakeLoop();
         const dx = e.clientX - dragStartX;
         const dy = e.clientY - dragStartY;
         const stepDx = e.clientX - lastDragX;
@@ -738,6 +757,8 @@ const serializedItems = JSON.stringify(
           capturedPointerId = null;
         }
 
+        wakeLoop();
+
         if (!wasHorizontalDrag) {
           // Click on flanking left/right cards rotates them into center
           const rect = stage.getBoundingClientRect();
@@ -756,6 +777,13 @@ const serializedItems = JSON.stringify(
         window.setTimeout(() => {
           dragMoved = 0;
         }, 0);
+      };
+
+      const resetDragState = () => {
+        isDragging = false;
+        dragAxis = 'none';
+        capturedPointerId = null;
+        dragMoved = 0;
       };
 
       // Suppress center link/button click if user just dragged
@@ -777,10 +805,14 @@ const serializedItems = JSON.stringify(
       };
 
       const onPrev = () => {
+        clearWheelSnap();
+        wakeLoop();
         targetOffset = Math.round(offset) - 1;
         velocity = 0;
       };
       const onNext = () => {
+        clearWheelSnap();
+        wakeLoop();
         targetOffset = Math.round(offset) + 1;
         velocity = 0;
       };
@@ -790,9 +822,16 @@ const serializedItems = JSON.stringify(
         // Respond smoothly to trackpad horizontal swipes or Shift+wheel without blocking vertical page scroll
         if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) {
           e.preventDefault();
+          e.stopPropagation();
+          wakeLoop();
           const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
           targetOffset += delta * 0.0025;
           offset += delta * 0.0025;
+          clearWheelSnap();
+          wheelSnapTimer = window.setTimeout(() => {
+            targetOffset = Math.round(offset);
+            wheelSnapTimer = null;
+          }, 140);
         }
       };
 
@@ -812,7 +851,8 @@ const serializedItems = JSON.stringify(
 
       const observer = new IntersectionObserver(
         (entries) => {
-          isVisible = entries[0]?.isIntersecting ?? true;
+          const latest = entries[entries.length - 1];
+          isVisible = latest ? latest.isIntersecting : true;
           if (isVisible) startLoop();
           else if (rafId) {
             cancelAnimationFrame(rafId);
@@ -826,8 +866,9 @@ const serializedItems = JSON.stringify(
       centerLink?.addEventListener('dragstart', preventNativeDrag);
       stage.addEventListener('pointerdown', onPointerDown);
       stage.addEventListener('pointermove', onPointerMove);
-      stage.addEventListener('pointerup', onPointerUp);
-      stage.addEventListener('pointercancel', onPointerUp);
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerUp);
+      window.addEventListener('blur', resetDragState);
       stage.addEventListener('wheel', onWheel, { passive: false });
       centerLink?.addEventListener('click', guardClick);
       centerBtn?.addEventListener('click', onCenterBtnClick);
@@ -841,19 +882,33 @@ const serializedItems = JSON.stringify(
       syncActiveUI(0);
       uploadCovers();
       startLoop();
+      postMountRaf = requestAnimationFrame(() => {
+        if (disposed) return;
+        layoutMetrics();
+        draw();
+        startLoop();
+      });
 
       cleanups.push(() => {
         disposed = true;
         delete root.dataset.glBound;
         if (rafId) cancelAnimationFrame(rafId);
+        if (postMountRaf) cancelAnimationFrame(postMountRaf);
+        clearWheelSnap();
         observer.disconnect();
         textures.forEach((tex) => gl.deleteTexture(tex));
+        if (quad) gl.deleteBuffer(quad);
+        gl.deleteProgram(prog);
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
         stage.removeEventListener('dragstart', preventNativeDrag);
         centerLink?.removeEventListener('dragstart', preventNativeDrag);
         stage.removeEventListener('pointerdown', onPointerDown);
         stage.removeEventListener('pointermove', onPointerMove);
-        stage.removeEventListener('pointerup', onPointerUp);
-        stage.removeEventListener('pointercancel', onPointerUp);
+        window.removeEventListener('pointerup', onPointerUp);
+        window.removeEventListener('pointercancel', onPointerUp);
+        window.removeEventListener('blur', resetDragState);
         stage.removeEventListener('wheel', onWheel);
         centerLink?.removeEventListener('click', guardClick);
         centerBtn?.removeEventListener('click', onCenterBtnClick);
@@ -865,7 +920,10 @@ const serializedItems = JSON.stringify(
     });
   }
 
-  document.addEventListener('astro:before-preparation', teardownCarousels);
-  document.addEventListener('astro:page-load', initOpticalCarousels);
+  if (!(window as unknown as Record<string, boolean>).__flOpticalCarouselGlobalBound) {
+    (window as unknown as Record<string, boolean>).__flOpticalCarouselGlobalBound = true;
+    document.addEventListener('astro:before-swap', teardownCarousels);
+    document.addEventListener('astro:page-load', initOpticalCarousels);
+  }
   initOpticalCarousels();
 </script>

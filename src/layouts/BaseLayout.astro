@@ -402,7 +402,7 @@ const enUrl = locale === 'en' ? canonicalUrl : alternateUrl;
         bindLiquidReveals();
       }
 
-      document.addEventListener('astro:before-preparation', () => {
+      document.addEventListener('astro:before-swap', () => {
         initializedMain = null;
         document.documentElement.classList.remove('modal-open');
         destroyLenis();
