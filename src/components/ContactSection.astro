@@ -11,24 +11,40 @@ const copy = SITE_COPY[locale];
 
 <section id="contact" class="border-t border-[var(--hairline)] py-24 sm:py-32">
   <div class="mx-auto max-w-[1440px] px-6 sm:px-10">
-    <div class="grid gap-12 lg:grid-cols-12 lg:items-end">
-      <div class="space-y-6 lg:col-span-7">
+    <!-- Top band: Title + Intro -->
+    <div class="grid gap-6 lg:grid-cols-12 lg:items-start">
+      <div class="lg:col-span-5">
         <h2
           data-liquid-reveal
-          class="font-[var(--font-display)] text-4xl font-bold tracking-tight text-[var(--fg)] sm:text-6xl"
+          class="font-[var(--font-display)] text-3xl font-bold tracking-tight text-[var(--fg)] sm:text-5xl"
         >
           {copy.sections.contactTitle}
         </h2>
-        <p data-liquid-reveal class="max-w-xl text-base leading-relaxed text-[var(--fg-muted)]">
-          {copy.sections.contactSubtitle}
-        </p>
+      </div>
 
-        <div class="flex flex-wrap items-center gap-4 pt-2">
+      <p
+        data-liquid-reveal
+        class="max-w-xl text-base leading-relaxed text-[var(--fg-muted)] sm:text-lg lg:col-span-6 lg:col-start-7"
+      >
+        {copy.sections.contactSubtitle}
+      </p>
+    </div>
+
+    <!-- Bottom band: Symmetrical Email & GitHub links -->
+    <div class="mt-12 grid gap-10 border-t border-[var(--hairline)] pt-8 sm:grid-cols-2 lg:mt-16 lg:grid-cols-12 lg:items-start">
+      <div class="space-y-3 lg:col-span-7">
+        <div
+          data-liquid-reveal
+          class="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--fg-faint)]"
+        >
+          Email
+        </div>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
           <a
             href={`mailto:${copy.contact.email}`}
             data-cursor="link"
             data-liquid-reveal
-            class="inline-flex min-h-11 items-center border-b border-[var(--fg)] py-1.5 text-lg font-medium text-[var(--fg)] transition-opacity hover:opacity-65 sm:text-2xl"
+            class="inline-flex min-h-11 items-center border-b border-[var(--fg)] py-1 text-lg font-medium text-[var(--fg)] transition-opacity hover:opacity-65 sm:text-2xl"
           >
             {copy.contact.email}
           </a>
@@ -47,19 +63,26 @@ const copy = SITE_COPY[locale];
         </div>
       </div>
 
-      <!-- Quiet clean link list -->
-      <div class="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)] font-mono text-xs lg:col-span-4 lg:col-start-9">
-        <a
-          href={copy.contact.githubUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-cursor="link"
+      <div class="space-y-3 lg:col-span-5 lg:col-start-8">
+        <div
           data-liquid-reveal
-          class="flex items-center justify-between py-4 text-[var(--fg)] transition-opacity hover:opacity-65"
+          class="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--fg-faint)]"
         >
-          <span>{copy.contact.githubLabel}</span>
-          <span aria-hidden="true">↗</span>
-        </a>
+          GitHub
+        </div>
+        <div>
+          <a
+            href={copy.contact.githubUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-cursor="link"
+            data-liquid-reveal
+            class="inline-flex min-h-11 items-center gap-2 border-b border-[var(--fg)] py-1 text-lg font-medium text-[var(--fg)] transition-opacity hover:opacity-65 sm:text-2xl"
+          >
+            <span>{copy.contact.githubLabel}</span>
+            <span aria-hidden="true" class="text-base">↗</span>
+          </a>
+        </div>
       </div>
     </div>
   </div>

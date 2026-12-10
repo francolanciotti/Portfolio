@@ -117,7 +117,7 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
     },
     nav: {
       work: 'Proyectos',
-      lab: 'Lab',
+      lab: 'Laboratorio',
       about: 'Sobre mí',
       contact: 'Contacto',
       themeDark: 'OSCURO',
@@ -137,7 +137,7 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
       workTitle: 'Proyectos',
       workSubtitle:
         'Experiencias transmedia en WebAR, arquitectura editorial autogestionable y colaboración en producto SaaS.',
-      labTitle: 'Lab',
+      labTitle: 'Laboratorio',
       labSubtitle:
         'Visión por computadora y VR, arte generativo reactivo al sonido, diseño de interacción e identidad visual.',
       aboutTitle: 'Sobre mí',
@@ -174,7 +174,7 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
       copyEmailLabel: 'Copiar email',
       copiedLabel: 'Copiado al portapapeles',
       githubUrl: 'https://github.com/francolanciotti',
-      githubLabel: 'GitHub (@francolanciotti)',
+      githubLabel: '@francolanciotti',
     },
     about: {
       paragraphs: [
@@ -248,7 +248,7 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
     },
     nav: {
       work: 'Work',
-      lab: 'Lab',
+      lab: 'Playground',
       about: 'About',
       contact: 'Contact',
       themeDark: 'DARK',
@@ -268,7 +268,7 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
       workTitle: 'Projects',
       workSubtitle:
         'Transmedia WebAR experiences, self-managed editorial web architecture, and collaborative SaaS engineering.',
-      labTitle: 'Lab',
+      labTitle: 'Playground',
       labSubtitle:
         'Computer-vision & VR prototypes, sound-reactive generative art, interaction design, and brand identity work.',
       aboutTitle: 'About',
@@ -305,7 +305,7 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
       copyEmailLabel: 'Copy email',
       copiedLabel: 'Copied to clipboard',
       githubUrl: 'https://github.com/francolanciotti',
-      githubLabel: 'GitHub (@francolanciotti)',
+      githubLabel: '@francolanciotti',
     },
     about: {
       paragraphs: [
